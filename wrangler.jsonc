@@ -1,0 +1,22 @@
+{
+  // MMC Group Brief — independent of the Maida Vale Weekly Brief.
+  // Separate Pages project, D1 database and R2 bucket. Replace
+  // database_id after running `wrangler d1 create mmc-group-brief-db`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mmc-group-brief",
+  "compatibility_date": "2026-09-08",
+  "pages_build_output_dir": "./dist",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mmc-group-brief-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "R2", "bucket_name": "mmc-group-brief-files" }
+  ],
+  "vars": { "APP_ENV": "demo" }
+}

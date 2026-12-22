@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+seed/local/
+migrations/*_local_*.sql
+*.local.sql
+wrangler.worker.json
+
+# screenshots from local checks
+/*.png

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no, date=no">
+<title>MMC Group Brief — Sign in</title>
+<meta property="og:title" content="MMC Group Brief — sign-in required">
+<meta property="og:description" content="Authorised readers only.">
+<link rel="icon" type="image/png" href="/static/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css">
+<script>try{var t=localStorage.getItem('mmcb-theme');if(t)document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--bg), var(--surface-2)); }
+  .login-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; }
+  .login-card { width: 100%; max-width: 430px; background: var(--surface); border-radius: 14px; box-shadow: 0 10px 40px rgba(11,42,74,.12); border-top: 6px solid #0b2a4a; padding: 2rem 2rem 1.6rem; }
+  .logo-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
+  .login-card .logo { height: 52px; display: block; }
+  :root[data-theme="dark"] .login-card .logo { background: #fff; border-radius: 8px; padding: 4px 8px; }
+  .pb { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; padding-left: 1rem; border-left: 1px solid var(--line, #d9e1ea); }
+  .pb span { font-size: .62rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .pb img { height: 26px; width: auto; display: block; }
+  .pb .on-dark { display: none; }
+  :root[data-theme="dark"] .pb .on-light { display: none; }
+  :root[data-theme="dark"] .pb .on-dark { display: block; }
+  .login-card h1 { font-size: 1.5rem; }
+  .login-card p.lead { color: var(--muted); margin: .35rem 0 1.4rem; }
+  .login-card form { display: grid; gap: .9rem; }
+  .login-card .input { width: 100%; min-height: 46px; font-size: 1rem; }
+  .login-card .btn { min-height: 46px; font-size: 1rem; }
+  .login-card .code { text-transform: uppercase; letter-spacing: .08em; font-family: ui-monospace, Consolas, monospace; }
+  .note { font-size: .8rem; color: var(--muted); margin-top: 1.1rem; line-height: 1.45; }
+  .err { display: none; }
+  .err.show { display: flex; }
+.opt { font-weight: 400; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="login-main">
+  <div class="login-card">
+    <div class="logo-row">
+      <img class="logo" src="/static/mmc-logo.png" alt="MMC Corporation Berhad">
+      <div class="pb"><span>Powered by</span><img class="on-light" src="/static/brand/arsela-logo-navy.png" alt="Arsela"><img class="on-dark" src="/static/brand/arsela-logo-white.png" alt=""></div>
+    </div>
+    <h1>MMC Group Brief</h1>
+    <p class="lead">Daily media monitoring and weekly strategic intelligence for MMC Group and the Albukhary Group.</p>
+    <div class="banner banner-err err" id="err" role="alert"></div>
+    <form id="f" autocomplete="on" novalidate>
+      <label class="field">Work email
+        <input class="input" id="email" name="email" type="email" autocomplete="email" required maxlength="120" placeholder="name@mmc.com.my" spellcheck="false" autocapitalize="off">
+      </label>
+      <label class="field">Your name <span class="opt">(optional)</span>
+        <input class="input" id="name" name="name" autocomplete="name" maxlength="80" placeholder="e.g. Aisyah Rahman">
+      </label>
+      <label class="field">Access code
+        <input class="input code" id="code" name="code" autocomplete="one-time-code" required placeholder="Access code" inputmode="text" spellcheck="false" autocapitalize="characters">
+      </label>
+      <button class="btn btn-primary" id="go" type="submit">Open the Brief</button>
+    </form>
+    <p class="note">For Arsela and MMC Group email addresses only. Access codes are issued by your administrator. Your email is recorded with your visits for accountability. Content is confidential to authorised MMC Group and Albukhary Group recipients.</p>
+  </div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search)
+  const err = document.getElementById('err')
+  const show = (m) => { err.textContent = m; err.classList.add('show') }
+  try { const n = localStorage.getItem('mmcb-name'); if (n) document.getElementById('name').value = n; const m = localStorage.getItem('mmcb-email'); if (m) document.getElementById('email').value = m } catch (e) {}
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const name = document.getElementById('name').value.trim(), code = document.getElementById('code').value.trim()
+    const email = document.getElementById('email').value.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !code) return show('Please enter your work email and access code.')
+    const b = document.getElementById('go'); b.disabled = true; b.textContent = 'Checking…'
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'mmcb' }, body: JSON.stringify({ name, email, code }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Sign-in failed.')
+      try { localStorage.setItem('mmcb-name', name); localStorage.setItem('mmcb-email', email) } catch (e) {}
+      const next = q.get('next') || '/'
+      location.href = /^\/(s\/[A-Za-z0-9_-]+)?$/.test(next) ? next : '/'
+    } catch (e2) { show(e2.message); b.disabled = false; b.textContent = 'Open the Brief' }
+  })
+</script>
+</body>
+</html>

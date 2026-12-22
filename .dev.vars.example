@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+# One-time platform-admin code, used only while no active platform_admin access code exists.
+BOOTSTRAP_ADMIN_CODE=change-me-to-a-long-random-value
+# Optional — weekly PDF structured extraction and AI drafting (server-side only).
+# OPENAI_API_KEY=
+# OPENAI_BASE_URL=https://api.openai.com/v1
+# OPENAI_MODEL=gpt-4o-mini
+# Optional — read-aloud narration.
+# GEMINI_API_KEY=
