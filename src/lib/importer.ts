@@ -117,7 +117,7 @@ function isHeaderRow(cells: string[]) {
   return /\bdate\b/.test(j) && /headline|tajuk|title/.test(j)
 }
 
-function langOf(s: string): string {
+export function langOf(s: string): string {
   if (/[\u4e00-\u9fff]/.test(s)) return 'zh'
   if (/[\u0B80-\u0BFF]/.test(s)) return 'ta'
   const t = tokens(s, true)
@@ -169,7 +169,7 @@ const BOILERPLATE = /^(for other related news|please refer to the table|thank yo
 
 // A saved email (.eml) is usually MIME: pick the HTML (else plain-text) part and undo its
 // transfer encoding, so pasted text, .eml, .html and .txt all reach the parser as plain lines.
-function decodeMime(raw: string): string {
+export function decodeMime(raw: string): string {
   const head = raw.slice(0, 4000)
   if (!/^(mime-version|content-type|from|received|return-path|delivered-to):/im.test(head)) return raw
   const decode = (body: string, cte: string, charset: string) => {

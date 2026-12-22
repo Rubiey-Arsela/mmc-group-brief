@@ -21,6 +21,8 @@ import { readLink, draftNews, type NewsSource } from './lib/newsReader'
 import { backupDatabase, listBackups } from './lib/backup'
 import { getTranslation, listenScript, speakEnglish, visibleTranslation, warmAudio } from './lib/i18n'
 import { EMBEDDED, ASSET_VERSION } from './embedded-static'
+import { jaccard, tokens } from './lib/util'
+import { isIsentiaAlert, parseIsentiaAlert, rowKey, toMediaRows, unmappedIn } from './lib/isentia'
 import { detectWeeklyDates, draftBriefInsight, extractWeekly, pdfToLines, pdfToText } from './lib/weeklyPdf'
 import { exportDailyDocx, exportWeeklyDocx } from './lib/export'
 import { b64, normaliseCode, dailyId, deviceFrom, generateAccessCode, nowSql, randomToken, safeJson, sha256Hex, weeklyId } from './lib/util'
@@ -560,6 +562,12 @@ async function importDaily(c: Context<AppEnv>, text: string, b: { edition_date?:
     // editors stay with the edition.
     const prevData = safeJson<DailyData>(existing.data, emptyDaily())
     if (prevData.digest && !result.data.digest) result.data.digest = prevData.digest
+    // Records added from an Isentia alert stay unless the GSC report lists the same story.
+    for (const t of ['mmc_table', 'others_table'] as const) {
+      const have = new Set([...result.data.mmc_table, ...result.data.others_table].map(rowKey))
+      const keep = (prevData[t] || []).filter((r) => r.src === 'isentia' && !have.has(rowKey(r)))
+      result.data[t].push(...keep)
+    }
     const added = (prevData.highlights || []).filter((h) => h.added_by && !result.data.highlights.some((x) => x.id === h.id))
     if (added.length) result.data.highlights.push(...added)
     await writeWorking(c, existing, result.data, 'import', `Imported GSC report (${result.stats.highlights} highlights, ${result.stats.mmc_table + result.stats.others_table} media records)`, { source_file: sourceFile as any, ...period })
@@ -587,6 +595,7 @@ admin.post('/daily/import-file', async (c) => {
   let text: string
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') text = (await pdfToLines(buf)).text
   else text = new TextDecoder().decode(buf)
+  if (isIsentiaAlert(text)) return c.json({ ok: false, error: 'This is an Isentia news alert, not a GSC report. Use "Add an Isentia news alert" below.' }, 422)
   let sourceFile: string | null = null
   if (form!.get('mode') === 'save') {
     const key = `daily-source/${crypto.randomUUID()}-${file.name.replace(/[^A-Za-z0-9._-]/g, '_')}`
@@ -671,6 +680,87 @@ admin.post('/daily/digest', async (c) => {
     saved.push(row.id)
   }
   return c.json({ ok: true, saved, plan })
+})
+
+// ---- Isentia daily news alert (.eml or .html): media records into each day's Brief tables.
+// Preview first; saving writes a new draft only. Highlights stay GSC's to write.
+admin.post('/daily/isentia', async (c) => {
+  const s = c.get('session')
+  if (!canEdit(s, 'daily')) return c.json({ ok: false, error: 'Requires a daily editor role.' }, 403)
+  const form = await c.req.formData().catch(() => null)
+  const file = form?.get('file') as File | null
+  if (!file || typeof file === 'string') return c.json({ ok: false, error: 'Choose the Isentia alert email (.eml) or a saved HTML copy.' }, 400)
+  if (file.size > 20 * 1024 * 1024) return c.json({ ok: false, error: 'File too large (20 MB max).' }, 413)
+  if (/\.msg$/i.test(file.name)) return c.json({ ok: false, error: 'This is an Outlook .msg file, which cannot be read. In Outlook use File → Save As → "Outlook Message Format - Unicode" is not supported either: please save it as .eml (Outlook on the web or new Outlook: ⋯ → Download), or Save As → HTML.' }, 415)
+  const raw = new TextDecoder().decode(await file.arrayBuffer())
+  const mode = String(form!.get('mode') || 'preview')
+  const withStake = form!.get('stakeholders') === '1'
+  const tax = await loadTaxonomy(c.env.DB)
+  const p = parseIsentiaAlert(raw, tax)
+  if (!p.records.length) return c.json({ ok: false, error: isIsentiaAlert(raw) ? 'This looks like an Isentia alert, but no news records could be read from it. Nothing was saved.' : 'This does not look like an Isentia news alert. Nothing was saved.', preview: p }, 422)
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) // Malaysia time
+  const recs = p.records.filter((r) => withStake || r.section !== 'stakeholders')
+  const stakeLeft = p.records.length - recs.length
+  if (withStake) for (const [l, n] of Object.entries(unmappedIn(p.records.filter((r) => r.section === 'stakeholders')))) p.flags.push({ level: 'warning', where: l, message: `Company label "${l}" (${n} record(s)) is not in the company list — kept as Isentia wrote it, not reassigned.` })
+  // Article date = Brief date. A weekend article goes to the next weekday's Brief and keeps its own date.
+  const briefFor = (d: string) => {
+    const t = new Date(d + 'T00:00:00Z'), w = t.getUTCDay()
+    return w === 6 || w === 0 ? new Date(t.getTime() + (w === 6 ? 2 : 1) * 86400000).toISOString().slice(0, 10) : d
+  }
+  const groups = new Map<string, typeof recs>()
+  for (const r of recs) { const b = briefFor(r.date); groups.set(b, [...(groups.get(b) || []), r]) }
+  const plan = [] as { edition_id: string; date: string; records: number; add: number; already: number; mmc: number; albukhary: number; dates: string[]; action: string }[]
+  const work = [] as { id: string; row: EditionRow | null; data: DailyData; add: number }[]
+  for (const [date, list] of [...groups.entries()].sort()) {
+    const id = dailyId(date)
+    const dates = [...new Set(list.map((r) => r.date))].sort()
+    if (date > today) { plan.push({ edition_id: id, date, records: list.length, add: 0, already: 0, mmc: 0, albukhary: 0, dates, action: 'skipped — the date is in the future' }); continue }
+    const row = await c.env.DB.prepare('SELECT * FROM editions WHERE id = ?').bind(id).first<EditionRow>()
+    const data = row ? safeJson<DailyData>(row.data, emptyDaily()) : emptyDaily()
+    const have = new Set([...data.mmc_table, ...data.others_table].map(rowKey))
+    const fresh = list.filter((r) => { const k = rowKey(r); if (have.has(k)) return false; have.add(k); return true })
+    const base = Math.max(0, ...[...data.mmc_table, ...data.others_table].map((r) => +(r.id.match(/^i\d+-(\d+)$/)?.[1] || 0)))
+    const rows = toMediaRows(fresh, tax, `i${date.replace(/-/g, '')}-`)
+    for (const r of [...rows.mmc, ...rows.others]) r.id = r.id.replace(/-(\d+)$/, (_m, n) => '-' + (base + +n))
+    const from = dates.length === 1 && dates[0] === date ? '' : ` (articles dated ${dates.join(', ')})`
+    const entry = { edition_id: id, date, records: list.length, add: fresh.length, already: list.length - fresh.length, mmc: rows.mmc.length, albukhary: rows.others.length, dates, action: '' }
+    if (!fresh.length) { entry.action = 'no change — every record is already in this Brief' + from; plan.push(entry); continue }
+    entry.action = (row && row.status !== 'placeholder'
+      ? `add ${fresh.length} media record(s)${entry.already ? `, ${entry.already} already there` : ''} (new draft${row.published_data ? '; the published Brief stays as it is until approved' : ''})`
+      : `create a new draft Brief with ${fresh.length} media record(s) — GSC highlights still to be added`) + from
+    plan.push(entry)
+    data.mmc_table.push(...rows.mmc)
+    data.others_table.push(...rows.others)
+    // A GSC story that came without a link takes the link of the same story in the alert.
+    let linked = 0
+    for (const h of data.highlights || []) {
+      if (h.url) continue
+      const m = [...rows.mmc, ...rows.others].find((r) => r.url && jaccard(tokens(r.headline), tokens(h.headline)) >= 0.6)
+      if (m) { h.url = m.url; linked++ }
+    }
+    if (linked) entry.action += `; links ${linked} highlight(s) to the article`
+    work.push({ id, row, data, add: fresh.length })
+  }
+  if (stakeLeft) p.flags.push({ level: 'info', where: 'Stakeholders News', message: `${stakeLeft} Stakeholders record(s) (e.g. TNB, MRT, Indah Water) are not Group companies and were left out. Tick "Include Stakeholders" to add them.` })
+  const preview = { alert_date: p.alert_date, sender: p.sender, sections: p.sections, unmapped: p.unmapped, flags: p.flags, total: p.records.length, plan,
+    sample: recs.slice(0, 400).map((r) => ({ section: r.section_label, date: r.date, headline: r.headline, company: r.company_id ? tax.byId[r.company_id]?.name : '', company_label: r.company_label, media: r.media, link: !!r.url })) }
+  if (mode !== 'save') return c.json({ ok: true, preview })
+  if (!p.ok) return c.json({ ok: false, error: 'The alert has blocking errors; nothing was saved.', preview }, 422)
+  const saved: string[] = []
+  for (const w of work) {
+    const note = `Isentia alert${p.alert_date ? ' of ' + p.alert_date : ''}: added ${w.add} media record(s)`
+    if (w.row) await writeWorking(c, w.row, w.data, 'isentia', note)
+    else {
+      const json = JSON.stringify(w.data), date = w.id.slice(2)
+      const start = [...w.data.mmc_table, ...w.data.others_table].reduce((m, r) => (!m || r.date < m ? r.date : m), date)
+      await c.env.DB.prepare(`INSERT INTO editions (id, type, edition_date, period_start, period_end, title, owner, status, data, content_hash, version, source_file, created_by) VALUES (?, 'daily', ?, ?, ?, 'MMC Group Daily Media Monitoring', 'GSC', 'draft', ?, ?, 1, NULL, ?)`)
+        .bind(w.id, date, start, date, json, await sha256Hex(json), s.name).run()
+      await c.env.DB.prepare('INSERT INTO edition_revisions (edition_id, version, status, data, action, actor, note) VALUES (?,1,?,?,?,?,?)').bind(w.id, 'draft', json, 'isentia', s.name, note).run()
+      await audit(c.env.DB, s.name, 'edition_isentia', w.id, note, s.id.slice(0, 12))
+    }
+    saved.push(w.id)
+  }
+  return c.json({ ok: true, saved, preview })
 })
 
 // ---- Database backups (daily by cron; platform admins can list them or run one now)
@@ -1039,9 +1129,28 @@ admin.post('/analytics/purge-sample', requirePerm('view_analytics'), async (c) =
   return c.json({ ok: true })
 })
 
+// Audit log for admins: each entry carries who did it (name and email from their sign-in) and
+// whether they are a reader or staff, so it can be filtered by person, kind, action and date.
 admin.get('/audit', requirePerm('view_audit'), async (c) => {
-  const rows = (await c.env.DB.prepare('SELECT ts, actor, action, target, detail FROM audit_log ORDER BY id DESC LIMIT 300').all()).results
-  return c.json({ ok: true, audit: rows })
+  const q = c.req.query()
+  const day = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v! : '')
+  const to = day(q.to) || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+  const from = day(q.from) || new Date(Date.parse(to + 'T00:00:00Z') - 29 * 86400000).toISOString().slice(0, 10)
+  // Dates are Malaysia days; the log is stored in UTC.
+  const lo = new Date(Date.parse(from + 'T00:00:00Z') - 8 * 3600000).toISOString().replace('T', ' ').slice(0, 19)
+  const hi = new Date(Date.parse(to + 'T00:00:00Z') + 16 * 3600000).toISOString().replace('T', ' ').slice(0, 19)
+  const rows = (await c.env.DB.prepare(
+    `SELECT a.id, a.ts, a.actor, a.action, a.target, a.detail, s.email AS email, s.roles AS roles
+     FROM audit_log a LEFT JOIN sessions s ON a.session_id != '' AND substr(s.id, 1, 12) = a.session_id
+     WHERE a.ts >= ? AND a.ts < ? ORDER BY a.id DESC LIMIT 5000`).bind(lo, hi).all<any>()).results
+  const out = rows.map((r) => {
+    const roles = safeJson<string[]>(r.roles, [])
+    let email = r.email || ''
+    if (!email && /^login/.test(r.action)) email = (r.detail.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [''])[0]
+    const kind = roles.length ? (roles.some((x) => x !== 'reader') ? 'staff' : 'reader') : r.actor === 'system' || r.actor === 'cron' ? 'system' : 'unknown'
+    return { id: r.id, ts: r.ts, actor: r.actor, email, kind, roles, action: r.action, target: r.target, detail: r.detail }
+  })
+  return c.json({ ok: true, from, to, truncated: rows.length === 5000, audit: out })
 })
 
 api.route('/admin', admin)

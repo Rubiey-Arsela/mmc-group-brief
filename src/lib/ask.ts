@@ -59,7 +59,7 @@ export function buildDocs(tax: Taxonomy, rows: EditionRow[], s: Session): Doc[] 
         docs.push({
           ...base, id: `${r.id}:${it.id}`, kind: 'daily_digest', title: it.headline, body: it.what,
           extra: [{ label: 'Impact', text: it.impact }].filter((e) => e.text), companies: it.company_ids,
-          group: ws.length === 1 ? (ws[0] as any) : 'shared', source: `${it.source} — wider news`, url: '', date: it.source_date, anchor: `wn-${it.id}`,
+          group: ws.length === 1 ? (ws[0] as any) : 'shared', source: `${it.source} — wider news`, url: it.links?.[0]?.url || '', date: it.source_date, anchor: `wn-${it.id}`,
         })
       }
     } else {

@@ -92,7 +92,7 @@ const S = {
 const BM = {
   'Executive Summary': 'Ringkasan Eksekutif', 'Full Report': 'Laporan Penuh', 'Ask': 'Tanya', 'Trends': 'Trend', 'Macro Indicators': 'Penunjuk Makro', 'Search Archive': 'Cari Arkib', 'Watchlist': 'Senarai Pantau', 'Admin': 'Admin',
   'Daily Brief': 'Ringkasan Harian', 'Weekly Brief': 'Ringkasan Mingguan', 'Sign out': 'Log keluar', 'Signed in as': 'Log masuk sebagai', 'Guide': 'Panduan',
-  'Published': 'Diterbitkan', 'Share ▾': 'Kongsi ▾', 'Export ▾': 'Eksport ▾', '+ Add news': '+ Tambah berita', '+ Add news ▾': '+ Tambah berita ▾', 'Source': 'Sumber', 'Search for this article': 'Cari artikel ini', 'No link was supplied with this item, so this searches for it': 'Tiada pautan dibekalkan untuk berita ini, jadi ini mencarinya', 'Edit highlight': 'Sunting serlahan', 'Your highlight': 'Serlahan anda', 'Highlighted by': 'Diserlahkan oleh', 'Colour': 'Warna', 'Your comment (optional, private)': 'Komen anda (pilihan, peribadi)', 'Why this matters to you…': 'Mengapa ini penting kepada anda…', 'Save': 'Simpan', 'Delete highlight': 'Padam serlahan', 'Delete this highlight?': 'Padam serlahan ini?', 'Highlight saved.': 'Serlahan disimpan.', 'Highlight deleted.': 'Serlahan dipadam.', 'Your highlight — click to edit or delete': 'Serlahan anda — klik untuk sunting atau padam', 'Edit': 'Sunting', 'Open': 'Buka', 'Delete': 'Padam', 'One story': 'Satu berita', 'GSC report': 'Laporan GSC', 'Link, PDF, screenshot or pasted text': 'Pautan, PDF, tangkapan skrin atau teks', 'Paste text or email, or upload .eml, HTML or PDF': 'Tampal teks atau e-mel, atau muat naik .eml, HTML atau PDF', 'Coverage': 'Liputan',
+  'Published': 'Diterbitkan', 'Share ▾': 'Kongsi ▾', 'Export ▾': 'Eksport ▾', '+ Add news': '+ Tambah berita', '+ Add news ▾': '+ Tambah berita ▾', 'Isentia alert': 'Amaran Isentia', 'Upload the Isentia daily alert email (.eml)': 'Muat naik e-mel amaran harian Isentia (.eml)', 'Source': 'Sumber', 'Search for this article': 'Cari artikel ini', 'No link was supplied with this item, so this searches for it': 'Tiada pautan dibekalkan untuk berita ini, jadi ini mencarinya', 'Edit highlight': 'Sunting serlahan', 'Your highlight': 'Serlahan anda', 'Highlighted by': 'Diserlahkan oleh', 'Colour': 'Warna', 'Your comment (optional, private)': 'Komen anda (pilihan, peribadi)', 'Why this matters to you…': 'Mengapa ini penting kepada anda…', 'Save': 'Simpan', 'Delete highlight': 'Padam serlahan', 'Delete this highlight?': 'Padam serlahan ini?', 'Highlight saved.': 'Serlahan disimpan.', 'Highlight deleted.': 'Serlahan dipadam.', 'Your highlight — click to edit or delete': 'Serlahan anda — klik untuk sunting atau padam', 'Edit': 'Sunting', 'Open': 'Buka', 'Delete': 'Padam', 'One story': 'Satu berita', 'GSC report': 'Laporan GSC', 'Link, PDF, screenshot or pasted text': 'Pautan, PDF, tangkapan skrin atau teks', 'Paste text or email, or upload .eml, HTML or PDF': 'Tampal teks atau e-mel, atau muat naik .eml, HTML atau PDF', 'Coverage': 'Liputan',
   'Combined news: <b>supplied by GSC</b> and <b>wider news</b>': 'Berita gabungan: <b>dibekalkan oleh GSC</b> dan <b>berita lain</b>',
   'All Groups': 'Semua Kumpulan', 'MMC Group': 'Kumpulan MMC', 'Albukhary Group': 'Kumpulan Albukhary', 'All companies': 'Semua syarikat', 'Cards': 'Kad', 'Table': 'Jadual', 'Wording': 'Teks asal',
   'Daily Brief · MMC Group Media Monitoring': 'Ringkasan Harian · Pemantauan Media Kumpulan MMC',
@@ -128,10 +128,13 @@ const trOf = () => (S.lang === 'ms' && S.product === 'daily' && S.tr[S.editionId
 const hx = (h, f) => trOf()?.items['h:' + h.id]?.[f] || h[f]
 const wx = (it, f) => trOf()?.items['w:' + it.id]?.[f] || it[f]
 const tkx = (tk, i) => trOf()?.items['t:' + i]?.text || tk
-const TABS = [
+// Archived for now (the user's decision, 22 Dec 2026): hidden from readers and from Admin; data is kept.
+const ARCHIVED_TABS = new Set(['indicators'])
+const TABS_ALL = [
   ['summary', 'Executive Summary'], ['report', 'Full Report'], ['ask', 'Ask'], ['trends', 'Trends'],
   ['indicators', 'Macro Indicators'], ['archive', 'Search Archive'], ['watchlist', 'Watchlist', 'weekly'], ['admin', 'Admin', 'staff'],
 ]
+const TABS = TABS_ALL.filter((t) => !ARCHIVED_TABS.has(t[0]))
 const GROUP_LABEL_EN = { mmc: 'A. MMC Group', other: 'Other key highlights', drb_hicom: 'B. DRB-HICOM Group', tradewinds: 'C. Tradewinds Group', albukhary: 'D. Other Albukhary Group', market: 'Market, Policy & Other News' }
 const GROUP_LABEL = new Proxy({}, { get: (_, k) => T(GROUP_LABEL_EN[k]) })
 const SECTION_ORDER = ['mmc', 'other', 'drb_hicom', 'tradewinds', 'albukhary', 'market']
@@ -219,6 +222,7 @@ async function render() {
   if (S.lang === 'ms' && S.product === 'daily' && ed?.view && ed.meta.published_at && !S.tr[S.editionId]) loadTranslation(S.editionId)
   if (ed && lastOpened !== S.editionId) { lastOpened = S.editionId; track('open_edition') }
   track('view_tab', S.tab)
+  if (ARCHIVED_TABS.has(S.tab)) S.tab = 'summary'
   const fn = { summary: renderSummary, report: renderReport, ask: renderAsk, trends: renderTrends, indicators: renderIndicators, archive: renderArchive, watchlist: renderWatchlist, admin: renderAdmin }[S.tab]
   try { await fn(view, ed) } catch (e) { console.error(e); view.innerHTML = `<div class="banner banner-err">Could not display this view: ${esc(e.message)}</div>` }
   notesLayer(view, ed).catch((e) => console.error(e))
@@ -316,6 +320,7 @@ function openAddMenu(anchor, m) {
   const p = popover(anchor, `<div class="menu">
     <button data-add="story"><b>${T('One story')}</b><br><span class="tiny muted">${T('Link, PDF, screenshot or pasted text')}</span></button>
     <button data-add="gsc"><b>${T('GSC report')}</b><br><span class="tiny muted">${T('Paste text or email, or upload .eml, HTML or PDF')}</span></button>
+    <button data-add="isentia"><b>${T('Isentia alert')}</b><br><span class="tiny muted">${T('Upload the Isentia daily alert email (.eml)')}</span></button>
     <button data-add="wn"><b>${T('Wider news')}</b><br><span class="tiny muted">${T('Paste text or email, or upload .eml, HTML or PDF')}</span></button></div>`)
   $$('[data-add]', p).forEach((b) => b.addEventListener('click', () => {
     p.remove()
@@ -357,6 +362,19 @@ function wireFilterBar(root) {
   $$('[data-g]', root).forEach((b) => b.addEventListener('click', () => { S.group = b.dataset.g; if (S.company && S.group !== 'all' && wsOfCompany(S.company) !== S.group) S.company = ''; track('filter_group', S.group); render() }))
   $('#coSel', root)?.addEventListener('change', (e) => { S.company = e.target.value; if (S.company) track('filter_company', S.company); render() })
   $$('[data-mode]', root).forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.mode; track('view_mode', S.mode); render() }))
+}
+// No link supplied: a clearly labelled web search for the headline at its publisher.
+function searchLink(headline, publisher) {
+  const q = encodeURIComponent(`"${headline}"${publisher ? ' ' + publisher : ''}`)
+  return `<a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener noreferrer" title="${esc(T('No link was supplied with this item, so this searches for it'))}">${T('Search for this article')} ↗</a>`
+}
+// Search Archive: the source name opens the article; with no link, a labelled search for it.
+function archiveSource(h) {
+  const name = String(h.source || '').replace(/\s+—\s+wider news$/i, '').trim()
+  const u = safeUrl(h.url)
+  if (u) return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(name || wnHost(u) || T('Original article'))} ↗</a>${isLicensed(u) ? ' <span class="chip chip-grey" title="Licensed media service: a subscription may be needed and links can expire">Isentia</span>' : ''}`
+  if (h.title === 'Watchlist' || !h.title) return esc(name)
+  return `${esc(name)}${name ? '<br>' : ''}${searchLink(h.title, name.split('·')[0].replace(/,.*$/, '').trim())}`
 }
 function linkOut(url, label = 'Original article') {
   const u = safeUrl(url)
@@ -405,7 +423,7 @@ function storyCard(h, v, opts = {}) {
     ${hx(h, 'headline') !== h.headline ? `<p class="tiny muted orig-h">${T('Original headline:')} ${esc(h.headline)}</p>` : ''}
     ${h.brief ? `<p><span class="lbl">${T('Brief')}</span> ${esc(hx(h, 'brief'))}</p>` : ''}
     ${!h.insight ? '' : opts.compact ? `<details class="related"><summary>${T('Insight')}</summary><div class="insight">${esc(hx(h, 'insight'))}</div></details>` : `<div class="insight"><span class="lbl">${T('Insight')}</span> ${esc(hx(h, 'insight'))}</div>`}
-    <div class="story-meta">${h.publisher ? `<span>${esc(h.publisher)}</span>` : ''}${h.article_date ? `<span>${esc(fmtDate(h.article_date))}</span>` : ''}${safeUrl(h.url) ? linkOut(h.url) : ''}${h.source_attachment ? `<a href="/api/attachments/${esc(h.source_attachment)}" target="_blank" rel="noopener">${T('Article file ↗')}</a>` : ''}</div>
+    <div class="story-meta">${h.publisher ? `<span>${esc(h.publisher)}</span>` : ''}${h.article_date ? `<span>${esc(fmtDate(h.article_date))}</span>` : ''}${safeUrl(h.url) ? linkOut(h.url) : h.source_attachment ? '' : searchLink(h.headline, h.publisher)}${h.source_attachment ? `<a href="/api/attachments/${esc(h.source_attachment)}" target="_blank" rel="noopener">${T('Article file ↗')}</a>` : ''}</div>
     ${rel.length ? `<details class="related"><summary>${T('Related previous coverage')} (${rel.length})</summary><ul>${rel.map((r) => `<li><a href="#/daily/${esc(r.edition_id)}/report">${esc(fmtShort(r.edition_date))} edition</a> — ${esc(r.headline)}${r.media ? ` <span class="muted">(${esc(r.media)})</span>` : ''}</li>`).join('')}</ul></details>` : ''}
   </article>`
 }
@@ -503,7 +521,7 @@ function renderDailyReport(view, ed) {
   const supplied = d.tables_supplied !== false
   const hlBlock = (list) => {
     if (!list.length) return `<div class="empty">${T('No highlights in this section for the current filter.')}</div>`
-    if (S.mode === 'table') return `<div class="table-wrap"><table class="data"><thead><tr><th>${T('Headline')}</th><th>${T('Company')}</th><th>${T('Brief')}</th><th>${T('Insight')}</th><th>${T('Source')}</th></tr></thead><tbody>${list.map((h) => `<tr id="hl-${esc(h.id)}"><td><b>${esc(hx(h, 'headline'))}</b></td><td>${esc(h.company_ids.map(companyName).join(', ') || h.source_company_label)}</td><td>${esc(hx(h, 'brief'))}</td><td>${esc(hx(h, 'insight'))}</td><td class="nowrap">${linkOut(h.url, 'Article')}</td></tr>`).join('')}</tbody></table></div>`
+    if (S.mode === 'table') return `<div class="table-wrap"><table class="data"><thead><tr><th>${T('Headline')}</th><th>${T('Company')}</th><th>${T('Brief')}</th><th>${T('Insight')}</th><th>${T('Source')}</th></tr></thead><tbody>${list.map((h) => `<tr id="hl-${esc(h.id)}"><td><b>${esc(hx(h, 'headline'))}</b></td><td>${esc(h.company_ids.map(companyName).join(', ') || h.source_company_label)}</td><td>${esc(hx(h, 'brief'))}</td><td>${esc(hx(h, 'insight'))}</td><td class="nowrap">${safeUrl(h.url) ? linkOut(h.url, 'Article') : searchLink(h.headline, h.publisher)}</td></tr>`).join('')}</tbody></table></div>`
     if (S.mode === 'wording') return `<div class="wording">${list.map((h, i) => `<div id="hl-${esc(h.id)}"><h3>${i + 1}. ${safeUrl(h.url) ? `<a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.headline)}</a>` : esc(h.headline)}</h3><p><b>Brief:</b> ${esc(h.brief)}</p><p><b>Insight:</b> ${esc(h.insight)}</p></div>`).join('')}</div>`
     return `<div class="stories">${list.map((h) => storyCard(h, v)).join('')}</div>`
   }
@@ -606,10 +624,9 @@ function wnHost(u) { try { return new URL(u).hostname.replace(/^www\d*\./, '') }
 function wnSource(it, opts = {}) {
   const links = (it.links || []).filter((l) => safeUrl(l.url))
   const when = it.source_date ? ` · ${esc(fmtDate(it.source_date))}` : ''
-  if (links.length) return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}"><span class="lbl">${T('Source')}</span> ${links.map((l) => `<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" data-src-link>${esc(l.label || wnHost(l.url) || T('Original article'))} ↗</a>`).join(' · ')}${when}</div>`
+  if (links.length) return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}">${T('Source:')} ${links.map((l) => `<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" data-src-link>${esc(l.label || wnHost(l.url) || T('Original article'))} ↗</a>`).join(' · ')}${when}</div>`
   if (!it.source) return ''
-  const q = encodeURIComponent(`"${it.headline}" ${it.source.split('·')[0].replace(/,.*$/, '').trim()}`)
-  return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}"><span class="lbl">${T('Source')}</span> ${esc(it.source)}${when} · <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener noreferrer" title="${T('No link was supplied with this item, so this searches for it')}">${T('Search for this article')} ↗</a></div>`
+  return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}">${T('Source:')} ${esc(it.source)}${when} · ${searchLink(it.headline, it.source.split('·')[0].replace(/,.*$/, '').trim())}</div>`
 }
 function digestCard(it) {
   const r = digestRank(it)
@@ -865,8 +882,8 @@ async function renderTrends(view) {
       <div class="grid g-side" style="margin-top:1rem">
         <section class="panel"><h2>Recurring developments</h2>${trends.filter((x) => !S.company || (x.entities || []).some((e) => companyAndChildren(S.company).has(e))).map((x) => `<div class="change-row"><span class="badge badge-cont">TREND</span><span><b>${esc(x.title)}</b><br><span class="small">${esc(x.detail)}</span><br>${(x.entities || []).filter((e) => S.companies[e]).map((e) => `<span class="chip ${wsOfCompany(e) === 'albukhary' ? 'chip-ab' : 'chip-mmc'}">${esc(companyName(e))}</span>`).join(' ')}</span></div>`).join('') || '<p class="muted">None for this filter.</p>'}</section>
         <section class="panel"><h2>Group items per edition</h2><div class="legend"><span><span class="dot dot-mmc"></span>MMC Group sections</span><span><span class="dot dot-ab"></span>Albukhary Group sections</span></div>${stackedBars(cols, { label: 'Weekly items per edition by group' })}
-          <h3>Macro series</h3><div class="grid">${t.indicators.slice(0, 4).map((i) => `<div class="spark-card"><div class="t">${esc(i.label)}</div>${sparkline(i.series, { label: i.label, unit: i.unit, h: 60 })}</div>`).join('')}</div>
-          <p class="tiny muted">See Macro Indicators for all validated series.</p></section>
+          ${ARCHIVED_TABS.has('indicators') ? '' : `<h3>Macro series</h3><div class="grid">${t.indicators.slice(0, 4).map((i) => `<div class="spark-card"><div class="t">${esc(i.label)}</div>${sparkline(i.series, { label: i.label, unit: i.unit, h: 60 })}</div>`).join('')}</div>
+          <p class="tiny muted">See Macro Indicators for all validated series.</p>`}</section>
       </div>`
     wireFilterBar(view)
   }
@@ -936,7 +953,7 @@ function renderArchive(view) {
     const out = $('#arcOut'); out.innerHTML = '<p class="muted">Searching…</p>'
     const r = await api('/api/search?' + p.toString())
     out.innerHTML = r.hits.length ? `<p class="small muted">${plural(r.hits.length, 'result')}${r.query ? ` for “${esc(r.query)}”` : ' (latest records)'}.</p><div class="table-wrap"><table class="data"><thead><tr><th>Edition</th><th>Type</th><th>Headline / item</th><th>Company</th><th>Source</th></tr></thead><tbody>
-      ${r.hits.map((h) => `<tr><td class="nowrap">${esc(fmtShort(h.edition_date))} ${h.is_demo ? '<span class="chip chip-demo">demo</span>' : ''}</td><td class="nowrap small">${h.report_type === 'daily' ? 'Daily' : 'Weekly'}</td><td><a href="#/${esc(h.report_type)}/${esc(h.edition_id)}/report" data-anchor="${esc(h.anchor)}">${esc(h.title === 'Watchlist' ? h.body.slice(0, 140) : h.title)}</a></td><td class="small">${esc((h.companies || []).filter((c) => S.companies[c]).map(companyName).join(', '))}</td><td class="small">${esc(h.source)} ${safeUrl(h.url) ? linkOut(h.url, '↗') : ''}</td></tr>`).join('')}</tbody></table></div>`
+      ${r.hits.map((h) => `<tr><td class="nowrap">${esc(fmtShort(h.edition_date))} ${h.is_demo ? '<span class="chip chip-demo">demo</span>' : ''}</td><td class="nowrap small">${h.report_type === 'daily' ? 'Daily' : 'Weekly'}</td><td><a href="#/${esc(h.report_type)}/${esc(h.edition_id)}/report" data-anchor="${esc(h.anchor)}">${esc(h.title === 'Watchlist' ? h.body.slice(0, 140) : h.title)}</a></td><td class="small">${esc((h.companies || []).filter((c) => S.companies[c]).map(companyName).join(', '))}</td><td class="small">${archiveSource(h)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty">No matching records in the editions available to you.</div>'
     wireOpenInReport(out)
   }
@@ -945,7 +962,8 @@ function renderArchive(view) {
 }
 
 // ================================================================= ADMIN
-const ADMIN_TABS = [['editions', 'Editions', 'admin_area'], ['import', 'Import Daily', 'daily_edit'], ['weekly', 'Upload Weekly PDF', 'weekly_edit'], ['taxonomy', 'Companies', 'manage_taxonomy'], ['access', 'Access codes', 'manage_access'], ['analytics', 'Reader analytics', 'view_analytics'], ['indicators', 'Indicators', 'admin_area'], ['notes', 'Notes & feedback', 'view_audit'], ['audit', 'Audit log', 'view_audit']]
+const ADMIN_TABS_ALL = [['editions', 'Editions', 'admin_area'], ['import', 'Import Daily', 'daily_edit'], ['weekly', 'Upload Weekly PDF', 'weekly_edit'], ['taxonomy', 'Companies', 'manage_taxonomy'], ['access', 'Access codes', 'manage_access'], ['analytics', 'Reader analytics', 'view_analytics'], ['indicators', 'Indicators', 'admin_area'], ['notes', 'Notes & feedback', 'view_audit'], ['audit', 'Audit log', 'view_audit']]
+const ADMIN_TABS = ADMIN_TABS_ALL.filter((t) => !ARCHIVED_TABS.has(t[0]))
 async function renderAdmin(view) {
   const tabs = ADMIN_TABS.filter(([, , p]) => can(p))
   if (!tabs.some(([k]) => k === S.adminTab)) S.adminTab = tabs[0][0]
@@ -953,7 +971,13 @@ async function renderAdmin(view) {
     <div class="subnav" role="group">${tabs.map(([k, l]) => `<button type="button" data-a="${k}" aria-pressed="${S.adminTab === k}">${l}</button>`).join('')}</div><div id="adminView"></div>`
   $$('[data-a]', view).forEach((b) => b.addEventListener('click', () => { S.adminTab = b.dataset.a; renderAdmin(view) }))
   const av = $('#adminView')
-  try { await ({ editions: adminEditions, import: adminImport, weekly: adminWeekly, taxonomy: adminTaxonomy, access: adminAccess, analytics: adminAnalytics, indicators: adminIndicators, notes: adminNotes, audit: adminAudit }[S.adminTab])(av) } catch (e) { av.innerHTML = `<div class="banner banner-err">${esc(e.message)}</div>` }
+  try {
+    if (ARCHIVED_TABS.has(S.adminTab)) S.adminTab = 'editions'
+    await ({ editions: adminEditions, import: adminImport, weekly: adminWeekly, taxonomy: adminTaxonomy, access: adminAccess, analytics: adminAnalytics, indicators: adminIndicators, notes: adminNotes, audit: adminAudit }[S.adminTab])(av)
+    addTableFilters(av)
+    // Tables drawn later (previews, re-renders) get their filter too.
+    if (!av._tblObs) { av._tblObs = new MutationObserver(() => addTableFilters(av)); av._tblObs.observe(av, { childList: true, subtree: true }) }
+  } catch (e) { av.innerHTML = `<div class="banner banner-err">${esc(e.message)}</div>` }
 }
 const STATUS_LABEL = { draft: 'Draft', in_review: 'In review', approved: 'Approved', published: 'Published', placeholder: 'Placeholder' }
 async function refreshBoot() { S.boot = await api('/api/bootstrap'); S.cache = {} }
@@ -1037,6 +1061,12 @@ function adminImport(av) {
     <textarea class="input" id="impText" rows="14" placeholder="A. Key highlights for MMC Group&#10;&#10;1. Headline&#10;Brief: …&#10;Insight: …&#10;&#10;MMC GROUP OF COMPANIES&#10;Date&#9;Headline&#9;Company&#9;Media Title&#10;…"></textarea>
     <div class="row" style="margin-top:.6rem"><button class="btn" id="impPrev">Preview</button><button class="btn btn-primary" id="impSave" disabled>Save as draft</button><span class="small muted" id="impMsg"></span></div></section>
     <div id="impOut"></div>
+    <section class="panel" style="margin-top:1rem" id="isPanel"><h2>Add an Isentia news alert</h2>
+      <p class="small muted">Upload the Isentia Malaysia daily alert email as .eml (in Outlook on the web or new Outlook: ⋯ → Download; or drag it out of Outlook for Mac), or as a saved HTML page. Its records go into the media tables of the Brief for each article’s date: MMC companies to <i>MMC Group Company Media Coverage</i>, Al Bukhary companies to <i>Other Albukhary Group Media Coverage</i>. Weekend articles go to Monday’s Brief and keep their own date. Records already in a Brief are skipped. The email’s recipient list and Outlook link wrappers are removed. Highlights stay GSC’s to write. Saving creates drafts; readers see nothing until a Brief is approved and published.</p>
+      <div class="row" style="margin-bottom:.6rem"><label class="field">Alert email<input class="input" type="file" id="isFile" accept=".eml,.html,.htm,.mht,.mhtml"></label>
+        <label class="field" style="flex-direction:row;align-items:center;gap:.45rem"><input type="checkbox" id="isStake"> Include Stakeholders News (TNB, MRT, Indah Water …)</label></div>
+      <div class="row"><button class="btn" id="isPrev">Preview</button><button class="btn btn-primary" id="isSave" disabled>Add to Briefs as drafts</button></div>
+      <div id="isOut" style="margin-top:.8rem"></div></section>
     <section class="panel" style="margin-top:1rem"><h2>Add the wider news digest</h2>
       <p class="small muted">Paste the wider news (text or the email body), or upload it as PDF, .eml, .html or .txt. You will see a preview with checks before anything is saved. Each article goes to the Brief with its own date, as a separate, labelled section — never mixed into GSC's highlights. Articles from a weekend or holiday go to the next Brief and keep their own date. Saving creates a draft; readers see nothing until it is approved and published.</p>
       <div class="row" style="margin-bottom:.6rem"><label class="field">Upload a file<input class="input" type="file" id="wnFile" accept=".pdf,.eml,.html,.htm,.txt"></label>
@@ -1064,8 +1094,35 @@ function adminImport(av) {
     toast(`Wider news items added to ${plural(r.saved.length, 'edition')} as new drafts. Submit them for approval from Editions.`, 6000)
     await refreshBoot(); S.adminTab = 'editions'; renderAdmin($('#view'))
   })
+  const isSend = async (mode) => {
+    const f = $('#isFile').files[0]
+    if (!f) { toast('Choose the Isentia alert email (.eml).'); return null }
+    const fd = new FormData(); fd.append('file', f); fd.append('mode', mode); fd.append('stakeholders', $('#isStake').checked ? '1' : '0')
+    return api('/api/admin/daily/isentia', { method: 'POST', body: fd, allowError: true })
+  }
+  const isShow = (p) => {
+    const acts = p.plan.filter((x) => x.add)
+    $('#isSave').disabled = p.flags.some((f) => f.level === 'error') || !acts.length
+    $('#isOut').innerHTML = `<div class="grid g2"><div><h3 style="margin-top:0">${p.total} records${p.alert_date ? ' · alert of ' + esc(fmtDate(p.alert_date)) : ''}</h3>
+      <p class="small muted">${Object.entries(p.sections).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ')}</p>
+      <table class="data"><thead><tr><th>Brief</th><th class="num">New</th><th class="num">MMC</th><th class="num">Albukhary</th><th>Action</th></tr></thead><tbody>${p.plan.map((x) => `<tr><td>${esc(fmtDate(x.date, { dow: true }))}</td><td class="num">${x.add}</td><td class="num">${x.mmc}</td><td class="num">${x.albukhary}</td><td class="small">${esc(x.action)}</td></tr>`).join('')}</tbody></table></div>
+      <div><h3 style="margin-top:0">Checks</h3><ul class="flags">${p.flags.map((f) => `<li class="${f.level}"><b>${esc(f.where)}</b> — ${esc(f.message)}</li>`).join('') || '<li class="info">No issues found.</li>'}</ul></div></div>
+      <details style="margin-top:.6rem"><summary class="small"><b>Records read from the email (${p.sample.length})</b></summary><div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Headline</th><th>Company</th><th>Media</th><th>Section</th></tr></thead><tbody>${p.sample.map((r) => `<tr><td class="nowrap">${esc(fmtShort(r.date))}</td><td>${esc(r.headline)}</td><td class="small">${r.company ? esc(r.company) : `<span class="warn-t" title="Not in the company list">${esc(r.company_label)} ⚠</span>`}</td><td class="small">${esc(r.media)}</td><td class="small muted">${esc(r.section)}</td></tr>`).join('')}</tbody></table></div></details>`
+  }
+  $('#isPrev').addEventListener('click', async () => {
+    const r = await isSend('preview'); if (!r) return
+    if (!r.ok) { if (r.preview) isShow(r.preview); return toast(r.error || 'Preview failed', 6000) }
+    isShow(r.preview)
+  })
+  $('#isStake').addEventListener('change', () => { $('#isSave').disabled = true; $('#isOut').innerHTML = '<p class="small muted">Preview again to see the change.</p>' })
+  $('#isSave').addEventListener('click', async () => {
+    const r = await isSend('save'); if (!r) return
+    if (!r.ok) return toast(r.error || 'Save failed', 6000)
+    toast(`Isentia records added to ${plural(r.saved.length, 'Brief')} as drafts. Review and submit them from Editions.`, 7000)
+    await refreshBoot(); S.adminTab = 'editions'; renderAdmin($('#view'))
+  })
   if (S.importFocus) {
-    const el = S.importFocus === 'wn' ? $('#wnText') : $('#impText'); S.importFocus = ''
+    const el = S.importFocus === 'wn' ? $('#wnText') : S.importFocus === 'isentia' ? $('#isFile') : $('#impText'); S.importFocus = ''
     setTimeout(() => { el.closest('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); el.focus({ preventScroll: true }) }, 50)
   }
   let last = null
@@ -1225,11 +1282,81 @@ async function adminAnalytics(av, opts = { days: 30, sample: true }) {
   $('#incSample').addEventListener('change', (e) => adminAnalytics(av, { ...opts, sample: e.target.checked }))
   $('#purge')?.addEventListener('click', async () => { if (!confirm('Delete all sample analytics events?')) return; await api('/api/admin/analytics/purge-sample', { method: 'POST', body: {} }); toast('Sample data removed.'); adminAnalytics(av, { ...opts, sample: false }) })
 }
-async function adminAudit(av) {
-  const { audit } = await api('/api/admin/audit')
-  av.innerHTML = `<section class="panel"><h2>Audit log</h2><p class="small muted">Sign-ins, failed sign-ins (codes are never logged), access changes, edition workflow, exports, shares and attachment access. Latest 300.</p>
-    <div class="table-wrap" style="max-height:560px;overflow:auto"><table class="data"><thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody>
-    ${audit.map((r) => `<tr><td class="nowrap small">${esc(r.ts)}</td><td>${esc(r.actor)}</td><td><span class="chip ${/failed|forbidden|revoke/.test(r.action) ? 'chip-danger' : 'chip-grey'}">${esc(r.action)}</span></td><td class="small">${esc(r.target)}</td><td class="small">${esc(r.detail)}</td></tr>`).join('')}</tbody></table></div></section>`
+// Friendly groups for audit actions.
+const AUDIT_GROUPS = [
+  ['signin', 'Sign-in & sign-out', /^(login|logout|session_)/],
+  ['reading', 'Reading, exports & shares', /^(news_read|export|share_|attachment_open|ask)/],
+  ['editing', 'Editions & content', /^(edition_|ai_draft|weekly_|attachment_upload|indicators_|taxonomy_|translation)/],
+  ['access', 'Access & codes', /^(code_|domains_|analytics_)/],
+  ['notes', 'Notes & feedback', /^(note|feedback)/],
+]
+const auditGroup = (a) => (AUDIT_GROUPS.find((g) => g[2].test(a)) || ['other'])[0]
+const mytTime = (ts) => { const d = new Date(ts.replace(' ', 'T') + 'Z'); return isNaN(d) ? ts : new Date(d.getTime() + 8 * 3600000).toISOString().replace('T', ' ').slice(0, 16) }
+async function adminAudit(av, opts = {}) {
+  const qs = new URLSearchParams({ ...(opts.from ? { from: opts.from } : {}), ...(opts.to ? { to: opts.to } : {}) })
+  const r = await api('/api/admin/audit?' + qs)
+  const f = Object.assign({ kind: '', person: '', group: '', action: '', q: '' }, opts.f || {})
+  const people = [...new Map(r.audit.map((x) => [(x.email || x.actor).toLowerCase(), x])).values()]
+    .sort((a, b) => (a.actor || a.email).localeCompare(b.actor || b.email))
+  const actions = [...new Set(r.audit.map((x) => x.action))].sort()
+  const kinds = { staff: 'Staff (admins & editors)', reader: 'Readers', unknown: 'Not signed in', system: 'System' }
+  av.innerHTML = `<section class="panel"><h2>Audit log</h2><p class="small muted">Sign-ins, failed sign-ins (codes are never logged), reading, exports, shares, edition workflow and access changes. Times are Malaysia time.</p>
+    <div class="row audit-filters">
+      <label class="field">From<input class="input" type="date" id="auFrom" value="${esc(r.from)}"></label>
+      <label class="field">To<input class="input" type="date" id="auTo" value="${esc(r.to)}"></label>
+      <label class="field">Who<select class="input" id="auKind"><option value="">Everyone</option>${Object.entries(kinds).map(([k, l]) => `<option value="${k}" ${f.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field">Person<select class="input" id="auPerson"><option value="">All people</option>${people.map((x) => { const k = (x.email || x.actor).toLowerCase(); return `<option value="${esc(k)}" ${f.person === k ? 'selected' : ''}>${esc(x.actor || '(no name)')}${x.email ? ' — ' + esc(x.email) : ''}</option>` }).join('')}</select></label>
+      <label class="field">Activity<select class="input" id="auGroup"><option value="">All activity</option>${AUDIT_GROUPS.map((g) => `<option value="${g[0]}" ${f.group === g[0] ? 'selected' : ''}>${g[1]}</option>`).join('')}<option value="other" ${f.group === 'other' ? 'selected' : ''}>Other</option></select></label>
+      <label class="field">Action<select class="input" id="auAction"><option value="">All actions</option>${actions.map((a) => `<option ${f.action === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <label class="field" style="flex:1;min-width:12rem">Search<input class="input" id="auQ" value="${esc(f.q)}" placeholder="Edition, email, detail…"></label>
+    </div>
+    <div class="row small" style="margin:.4rem 0 .6rem"><span id="auCount" class="muted"></span><button class="btn btn-sm" id="auClear">Clear filters</button><button class="btn btn-sm" id="auCsv">Download CSV</button></div>
+    <div class="table-wrap" style="max-height:620px;overflow:auto"><table class="data" data-nofilter><thead><tr><th>When (MYT)</th><th>Who</th><th>Kind</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody id="auBody"></tbody></table></div></section>`
+  const vis = () => {
+    const q = f.q.trim().toLowerCase()
+    return r.audit.filter((x) => (!f.kind || x.kind === f.kind) && (!f.person || (x.email || x.actor).toLowerCase() === f.person)
+      && (!f.group || auditGroup(x.action) === f.group) && (!f.action || x.action === f.action)
+      && (!q || `${x.actor} ${x.email} ${x.action} ${x.target} ${x.detail}`.toLowerCase().includes(q)))
+  }
+  const paint = () => {
+    const list = vis()
+    $('#auCount').textContent = `${list.length} of ${r.audit.length} entries${r.truncated ? ' (latest 5,000 in this period — narrow the dates to see older ones)' : ''}`
+    $('#auBody').innerHTML = list.slice(0, 1500).map((x) => `<tr><td class="nowrap small">${esc(mytTime(x.ts))}</td><td><a href="#" data-au-person="${esc((x.email || x.actor).toLowerCase())}">${esc(x.actor || '—')}</a>${x.email ? `<div class="tiny muted">${esc(x.email)}</div>` : ''}</td><td class="small"><span class="chip ${x.kind === 'staff' ? 'chip-blue' : 'chip-grey'}">${esc({ staff: 'Staff', reader: 'Reader', unknown: '—', system: 'System' }[x.kind])}</span></td><td><a href="#" data-au-action="${esc(x.action)}" class="chip ${/failed|forbidden|revoke/.test(x.action) ? 'chip-danger' : 'chip-grey'}">${esc(x.action)}</a></td><td class="small">${esc(x.target)}</td><td class="small">${esc(x.detail)}</td></tr>`).join('') + (list.length > 1500 ? `<tr><td colspan="6" class="small muted">Showing the first 1,500 — narrow the filters or download the CSV for all.</td></tr>` : '')
+      || '<tr><td colspan="6" class="small muted">No entries match these filters.</td></tr>'
+    $$('[data-au-person]', av).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); f.person = a.dataset.auPerson; $('#auPerson').value = f.person; paint() }))
+    $$('[data-au-action]', av).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); f.action = a.dataset.auAction; $('#auAction').value = f.action; paint() }))
+  }
+  const bind = (id, key, ev = 'change') => $(id).addEventListener(ev, (e) => { f[key] = e.target.value; paint() })
+  bind('#auKind', 'kind'); bind('#auPerson', 'person'); bind('#auGroup', 'group'); bind('#auAction', 'action'); bind('#auQ', 'q', 'input')
+  const reload = () => adminAudit(av, { from: $('#auFrom').value, to: $('#auTo').value, f })
+  $('#auFrom').addEventListener('change', reload); $('#auTo').addEventListener('change', reload)
+  $('#auClear').addEventListener('click', () => adminAudit(av, { from: r.from, to: r.to }))
+  $('#auCsv').addEventListener('click', () => {
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const csv = ['When (MYT),Name,Email,Kind,Action,Target,Detail', ...vis().map((x) => [mytTime(x.ts), x.actor, x.email, x.kind, x.action, x.target, x.detail].map(cell).join(','))].join('\r\n')
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = `audit-log-${r.from}-to-${r.to}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  })
+  paint()
+}
+
+// Every other admin table gets a quick filter box above it.
+function addTableFilters(root) {
+  $$('table.data', root).forEach((t) => {
+    if (t.hasAttribute('data-nofilter') || t.dataset.filtered || !t.tBodies[0] || t.tBodies[0].rows.length < 6) return
+    t.dataset.filtered = '1'
+    const wrap = t.closest('.table-wrap') || t
+    const box = document.createElement('div'); box.className = 'row small tbl-filter'
+    box.innerHTML = `<input class="input" type="search" placeholder="Filter these rows…" aria-label="Filter rows"><span class="muted"></span>`
+    wrap.parentNode.insertBefore(box, wrap)
+    const inp = box.querySelector('input'), cnt = box.querySelector('span')
+    const run = () => {
+      const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean)
+      let n = 0
+      for (const row of t.tBodies[0].rows) { const ok = words.every((w) => row.textContent.toLowerCase().includes(w)); row.style.display = ok ? '' : 'none'; if (ok) n++ }
+      cnt.textContent = words.length ? `${n} of ${t.tBodies[0].rows.length} rows` : ''
+    }
+    inp.addEventListener('input', run)
+  })
 }
 
 boot().catch((e) => { console.error(e); $('#view').innerHTML = `<div class="banner banner-err">Could not load the Brief: ${esc(e.message)}</div>` })
@@ -1530,7 +1657,7 @@ function tourStepsMS() {
     { sel: '#productSwitch', title: 'Harian atau Mingguan', body: '<b>Ringkasan Harian</b>: pemantauan media untuk Kumpulan MMC dan Kumpulan Albukhary. <b>Ringkasan Mingguan</b>: risikan strategik untuk minggu tersebut.' },
     { sel: daily ? '.ed-nav' : '#edSel', title: 'Pilih edisi', body: daily ? 'Edisi terkini dibuka dahulu. Gunakan ‹ dan › untuk bertukar hari, atau tekan tarikh untuk memilih daripada kalendar.' : 'Pilih mana-mana minggu daripada senarai.' },
     { sel: '#listenBtn', title: 'Dengar Ringkasan', body: 'Tekan <b>Dengar</b> dan Ringkasan akan dibacakan kepada anda: berita utama, ringkasan dan mengapa ia penting. Sesuai semasa dalam perjalanan.' },
-    { sel: '#tabs', title: 'Bahagian', body: '<b>Ringkasan Eksekutif</b>: bacaan dua minit. <b>Laporan Penuh</b>: setiap berita secara lengkap. <b>Tanya</b>: soal edisi terdahulu. <b>Trend</b>, <b>Penunjuk Makro</b> dan <b>Cari Arkib</b> untuk gambaran lebih luas.' },
+    { sel: '#tabs', title: 'Bahagian', body: '<b>Ringkasan Eksekutif</b>: bacaan dua minit. <b>Laporan Penuh</b>: setiap berita secara lengkap. <b>Tanya</b>: soal edisi terdahulu. <b>Trend</b> dan <b>Cari Arkib</b> untuk gambaran lebih luas.' },
     { sel: '.filterbar', tab: 'summary', title: 'Fokus pada kumpulan atau syarikat', body: 'Tapis mengikut kumpulan atau syarikat. Setiap bilangan, bahagian dan berita di halaman ini mengikut tapisan.' },
     { sel: '.kpis', tab: 'summary', title: 'Sepintas lalu', body: 'Bilangan sorotan utama hari ini, berapa banyak yang melibatkan Kumpulan MMC dan Kumpulan Albukhary, dan apa yang baharu sejak edisi sebelumnya.' },
     { sel: '.panel-navy', tab: 'summary', title: 'Sorotan eksekutif', body: 'Berita utama hari ini mengikut susunan. Tekan tajuk untuk terus ke berita penuh.' },
@@ -1551,7 +1678,7 @@ function tourStepsEN() {
     { sel: '#productSwitch', title: 'Daily or Weekly', body: '<b>Daily Brief</b>: media monitoring for MMC Group and the Albukhary Group. <b>Weekly Brief</b>: strategic intelligence for the week.' },
     { sel: daily ? '.ed-nav' : '#edSel', title: 'Choose the edition', body: daily ? 'The latest edition opens first. Use ‹ and › to step a day, or the date to pick from the calendar.' : 'Pick any week from the list.' },
     { sel: '#listenBtn', title: 'Listen to the Brief', body: 'Press <b>Listen</b> and the Brief is read to you: each key story, its brief and why it matters. Handy on the move.' },
-    { sel: '#tabs', title: 'Sections', body: '<b>Executive Summary</b>: a two-minute read. <b>Full Report</b>: every story in full. <b>Ask</b>: question past editions. <b>Trends</b>, <b>Macro Indicators</b> and <b>Search Archive</b> for the wider picture.' },
+    { sel: '#tabs', title: 'Sections', body: '<b>Executive Summary</b>: a two-minute read. <b>Full Report</b>: every story in full. <b>Ask</b>: question past editions. <b>Trends</b> and <b>Search Archive</b> for the wider picture.' },
     { sel: '.filterbar', tab: 'summary', title: 'Focus on a group or company', body: 'Filter by group or by company. Every count, section and story on the page follows the filter.' },
     { sel: '.kpis', tab: 'summary', title: 'At a glance', body: 'How many key highlights there are today, how many touch MMC Group and the Albukhary Group, and what is new since the previous edition.' },
     { sel: '.panel-navy', tab: 'summary', title: 'Executive highlights', body: 'The day\u2019s key stories in order. Click a headline to jump to the full story.' },
@@ -1639,12 +1766,12 @@ function openGuide() {
     ['read', 'Reading the Daily Brief', `<ul><li><b>Executive Summary</b>: start here. Key figures, the day\u2019s executive highlights, what changed since the previous edition, then stories by group.</li><li><b>Full Report</b>: every story in full, with the Insight open. Switch between <b>Cards</b>, <b>Table</b> and <b>Wording</b> (original text).</li><li>Each story shows the company, the <b>Brief</b> (what was reported) and the <b>Insight</b> (why it matters). Click the headline or <i>Original article</i> to read the source.</li><li>Links marked <span class="chip chip-grey">Isentia · licensed</span> come from a licensed media service: they may need a subscription and can expire.</li></ul>`],
     ['wn', 'Wider news', `<ul><li>Business news beyond GSC\u2019s monitoring, sorted by industry: ports and logistics, energy, engineering and construction, aviation, property and more.</li><li>Tap an industry to show only that one; tap <b>All</b> to show everything. Within each industry, news linked to MMC comes first (blue dot).</li><li>Tap a headline to open <b>What happened</b> and <b>Impact</b>. Check the original source before relying on any item.</li></ul>`],
     ['filter', 'Filtering', `<ul><li>Use <b>All Groups / MMC Group / Albukhary Group</b> and the company list to focus the page. Counts, sections and stories all follow the filter.</li><li>Choosing a parent company includes its subsidiaries.</li></ul>`],
-    ['more', 'Ask, Trends, Indicators and Archive', `<ul><li><b>Ask</b>: type a question such as \u201cWhat is the latest on MMC Ports?\u201d. Answers come only from published editions you can read, each with its date and source; if the evidence is thin, it says so.</li><li><b>Trends</b>: coverage over time by company and topic.</li><li><b>Macro Indicators</b>: current value, prior value, change and 4-week average for key market indicators, with source.</li><li><b>Search Archive</b>: search every edition you can read.</li></ul>`],
+    ['more', 'Ask, Trends and Archive', `<ul><li><b>Ask</b>: type a question such as \u201cWhat is the latest on MMC Ports?\u201d. Answers come only from published editions you can read, each with its date and source; if the evidence is thin, it says so.</li><li><b>Trends</b>: coverage over time by company and topic.</li><li><b>Search Archive</b>: search every edition you can read.</li></ul>`],
     ['notes', 'Notes, feedback and highlights', `<ul><li><b>📝 Add note</b>: click it, then click a story or section to pin a private note.</li><li><b>💬 Feedback</b>: the same, but sent to the Brief team (for example, a missing story or a wrong tag).</li><li><b>🖍 Highlight</b>: select any text in the Brief and pick a colour.</li><li><b>My notes</b> lists everything you have left. <b>Only you and the Brief\u2019s administrators can see your notes</b>; other readers cannot.</li></ul>`],
     ['share', 'Sharing and exporting', `<ul><li><b>Share</b>: send a protected link by WhatsApp, Telegram or email. It contains no report content; the recipient signs in with their own access code.</li><li><b>Export</b>: Word (summary or full report), or <b>Print / save as PDF</b>.</li><li>The Brief is confidential: please don\u2019t forward exports outside authorised MMC Group and Albukhary Group recipients.</li></ul>`],
   ]
   if (ed) parts.push(['add', 'For editors: adding news', `<ol><li>Click <b>+ Add news</b> on the edition bar.</li><li>Paste a link, upload a PDF or screenshot, or paste the article text, then click <b>Read</b>.</li><li>Check the draft headline, company tags, brief and insight. Anything the Brief could not confirm from the article (a date, a figure) is flagged: fix or remove it.</li><li>Tick <i>I have checked this against the article</i> and add it. It goes into the edition for the article\u2019s own date, as a draft until published.</li><li>To remove a story: <b>Admin \u203a Editions</b>, open the edition, then <b>Remove</b>.</li></ol>`])
-  if (adm || audit) parts.push(['admin', 'For administrators', `<ul>${adm ? '<li><b>Admin \u203a Access codes</b>: create personal codes, set roles, and switch codes off.</li>' : ''}${audit ? '<li><b>Admin \u203a Notes &amp; feedback</b>: see every note and feedback with who left it; mark feedback done. On the report, tick <b>Everyone\u2019s</b> in the notes bar to see all notes in place.</li><li><b>Admin \u203a Audit log</b>: every publish, edit and access change.</li>' : ''}<li><b>Admin \u203a Indicators</b>: update the macro indicator values each week.</li></ul>`])
+  if (adm || audit) parts.push(['admin', 'For administrators', `<ul>${adm ? '<li><b>Admin \u203a Access codes</b>: create personal codes, set roles, and switch codes off.</li>' : ''}${audit ? '<li><b>Admin \u203a Notes &amp; feedback</b>: see every note and feedback with who left it; mark feedback done. On the report, tick <b>Everyone\u2019s</b> in the notes bar to see all notes in place.</li><li><b>Admin \u203a Audit log</b>: every publish, edit and access change.</li>' : ''}</ul>`])
   const m = modal(`<div class="row"><h2 style="font-size:1.25rem;margin:0">How to use the MMC Group Brief</h2><span class="spacer"></span><button class="btn btn-sm btn-primary" data-g="tour">▶ Take the tour</button><button class="btn btn-sm" data-close>Close</button></div>
     <nav class="guide-toc" aria-label="Guide sections">${parts.map(([id, t]) => `<a href="#g-${id}" data-gto="${id}">${t}</a>`).join('')}</nav>
     <div class="guide">${parts.map(([id, t, b]) => sec(id, t, b)).join('')}<p class="tiny muted">Questions or access problems: contact the Brief administrator at Arsela or MMC.</p></div>`)
@@ -1664,12 +1791,12 @@ function openGuideMS() {
     ['read', 'Membaca Ringkasan Harian', `<ul><li><b>Ringkasan Eksekutif</b>: mulakan di sini. Angka utama, sorotan eksekutif hari ini, apa yang berubah sejak edisi sebelumnya, kemudian berita mengikut kumpulan.</li><li><b>Laporan Penuh</b>: setiap berita secara lengkap. Tukar antara <b>Kad</b>, <b>Jadual</b> dan <b>Teks asal</b>.</li><li>Setiap berita menunjukkan syarikat, <b>Ringkasan</b> (apa yang dilaporkan) dan <b>Analisis</b> (mengapa ia penting). Tekan tajuk atau <i>Artikel asal</i> untuk membaca sumber.</li><li>Pautan bertanda <span class="chip chip-grey">Isentia · licensed</span> datang daripada perkhidmatan media berlesen: mungkin memerlukan langganan dan boleh tamat tempoh.</li></ul>`],
     ['wn', 'Berita lain', `<ul><li>Berita perniagaan di luar pemantauan GSC, disusun mengikut industri: pelabuhan dan logistik, tenaga, kejuruteraan dan pembinaan, penerbangan, hartanah dan lain-lain.</li><li>Tekan industri untuk memaparkan industri itu sahaja; tekan <b>Semua</b> untuk memaparkan semuanya. Dalam setiap industri, berita berkaitan MMC didahulukan (titik biru).</li><li>Tekan tajuk untuk membuka <b>Apa yang berlaku</b> dan <b>Kesan</b>. Semak sumber asal sebelum bergantung pada mana-mana berita.</li></ul>`],
     ['filter', 'Menapis', `<ul><li>Gunakan <b>Semua Kumpulan / Kumpulan MMC / Kumpulan Albukhary</b> dan senarai syarikat untuk fokus. Bilangan, bahagian dan berita semuanya mengikut tapisan.</li><li>Memilih syarikat induk turut merangkumi anak syarikatnya.</li></ul>`],
-    ['more', 'Tanya, Trend, Penunjuk dan Arkib', `<ul><li><b>Tanya</b>: taip soalan seperti \u201cApakah perkembangan terkini MMC Ports?\u201d. Jawapan hanya daripada edisi diterbitkan yang boleh anda baca, setiap satu dengan tarikh dan sumber.</li><li><b>Trend</b>: liputan dari semasa ke semasa mengikut syarikat dan topik.</li><li><b>Penunjuk Makro</b>: nilai semasa, nilai sebelumnya, perubahan dan purata 4 minggu bagi penunjuk pasaran utama, berserta sumber.</li><li><b>Cari Arkib</b>: cari setiap edisi yang boleh anda baca.</li></ul>`],
+    ['more', 'Tanya, Trend dan Arkib', `<ul><li><b>Tanya</b>: taip soalan seperti \u201cApakah perkembangan terkini MMC Ports?\u201d. Jawapan hanya daripada edisi diterbitkan yang boleh anda baca, setiap satu dengan tarikh dan sumber.</li><li><b>Trend</b>: liputan dari semasa ke semasa mengikut syarikat dan topik.</li><li><b>Cari Arkib</b>: cari setiap edisi yang boleh anda baca.</li></ul>`],
     ['notes', 'Nota, maklum balas dan serlahan', `<ul><li><b>📝 Tambah nota</b>: tekan, kemudian tekan berita atau bahagian untuk menyematkan nota peribadi.</li><li><b>💬 Maklum balas</b>: sama, tetapi dihantar kepada pasukan Ringkasan (contohnya berita yang tertinggal atau tanda syarikat yang salah).</li><li><b>🖍 Serlahkan</b>: pilih mana-mana teks dan pilih warna.</li><li><b>Nota saya</b> menyenaraikan semua yang anda tinggalkan. <b>Hanya anda dan pentadbir Ringkasan boleh melihat nota anda</b>; pembaca lain tidak boleh.</li></ul>`],
     ['share', 'Berkongsi dan mengeksport', `<ul><li><b>Kongsi</b>: hantar pautan yang dilindungi melalui WhatsApp, Telegram atau e-mel. Pautan tidak mengandungi kandungan laporan; penerima log masuk dengan kod akses sendiri.</li><li><b>Eksport</b>: Word (ringkasan atau laporan penuh), atau <b>Cetak / simpan sebagai PDF</b>.</li><li>Ringkasan ini sulit: jangan majukan eksport kepada pihak selain penerima Kumpulan MMC dan Kumpulan Albukhary yang dibenarkan.</li></ul>`],
   ]
   if (ed) parts.push(['add', 'Untuk editor: menambah berita', `<ol><li>Tekan <b>+ Tambah berita</b> pada bar edisi.</li><li>Tampal pautan, muat naik PDF atau tangkapan skrin, atau tampal teks artikel, kemudian tekan <b>Read</b>.</li><li>Semak draf tajuk, tanda syarikat, ringkasan dan analisis. Apa-apa yang tidak dapat disahkan daripada artikel (tarikh, angka) akan ditanda: betulkan atau buang.</li><li>Tandakan kotak pengesahan dan tambah. Berita dimasukkan ke dalam edisi bagi tarikh artikel itu sendiri, sebagai draf sehingga diterbitkan.</li><li>Untuk membuang berita: <b>Admin \u203a Editions</b>, buka edisi, kemudian <b>Remove</b>.</li></ol>`])
-  if (adm || audit) parts.push(['admin', 'Untuk pentadbir', `<ul>${adm ? '<li><b>Admin \u203a Access codes</b>: cipta kod peribadi, tetapkan peranan dan matikan kod.</li>' : ''}${audit ? '<li><b>Admin \u203a Notes &amp; feedback</b>: lihat setiap nota dan maklum balas berserta penulisnya; tandakan maklum balas sebagai selesai.</li><li><b>Admin \u203a Audit log</b>: setiap penerbitan, suntingan dan perubahan akses.</li>' : ''}<li><b>Admin \u203a Indicators</b>: kemas kini nilai penunjuk makro setiap minggu.</li></ul>`])
+  if (adm || audit) parts.push(['admin', 'Untuk pentadbir', `<ul>${adm ? '<li><b>Admin \u203a Access codes</b>: cipta kod peribadi, tetapkan peranan dan matikan kod.</li>' : ''}${audit ? '<li><b>Admin \u203a Notes &amp; feedback</b>: lihat setiap nota dan maklum balas berserta penulisnya; tandakan maklum balas sebagai selesai.</li><li><b>Admin \u203a Audit log</b>: setiap penerbitan, suntingan dan perubahan akses.</li>' : ''}</ul>`])
   const m = modal(`<div class="row"><h2 style="font-size:1.25rem;margin:0">Cara menggunakan Ringkasan Kumpulan MMC</h2><span class="spacer"></span><button class="btn btn-sm btn-primary" data-g="tour">▶ Ikuti lawatan</button><button class="btn btn-sm" data-close>Tutup</button></div>
     <nav class="guide-toc" aria-label="Bahagian panduan">${parts.map(([id, t]) => `<a href="#g-${id}" data-gto="${id}">${t}</a>`).join('')}</nav>
     <div class="guide">${parts.map(([id, t, b]) => `<section class="guide-sec" id="g-${id}"><h3>${t}</h3>${b}</section>`).join('')}<p class="tiny muted">Soalan atau masalah akses: hubungi pentadbir Ringkasan di Arsela atau MMC.</p></div>`)

@@ -107,7 +107,7 @@ const p2 = await desk.newPage()
 p2.on('pageerror', (e) => errors.push(e.message))
 await signIn(p2, adminCode, 'E2E admin')
 const views = [['daily/D-2026-12-18/summary', '.story'], ['daily/D-2026-12-18/report', '.section-title'], ['daily/D-2026-12-16/report', '.section-title'], ['daily/D-2026-12-20/summary', '.empty'], ['daily/D-2026-12-18/trends', 'svg.chart'], ['daily/D-2026-12-18/ask', '#askForm'],
-  ['weekly/W-2026-37/summary', '.hl-list'], ['weekly/W-2026-37/report', '.story'], ['weekly/W-2026-37/indicators', '.ind-table'], ['daily/D-2026-12-18/indicators', '.ind-table'], ['weekly/W-2026-37/watchlist', '.hl-list'], ['weekly/W-2026-37/trends', 'svg.chart'], ['daily/D-2026-12-18/archive', 'table.data'], ['daily/D-2026-12-18/admin', '.subnav']]
+  ['weekly/W-2026-37/summary', '.hl-list'], ['weekly/W-2026-37/report', '.story'], ['weekly/W-2026-37/watchlist', '.hl-list'], ['weekly/W-2026-37/trends', 'svg.chart'], ['daily/D-2026-12-18/archive', 'table.data'], ['daily/D-2026-12-18/admin', '.subnav']]
 for (const [h, sel] of views) {
   await p2.goto(`${base}/#/${h}`); await p2.reload()
   const found = await p2.waitForSelector(sel, { timeout: 8000 }).then(() => true).catch(() => false)

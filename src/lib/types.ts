@@ -79,6 +79,7 @@ export interface MediaRow {
   media: string
   url: string
   cluster?: string
+  src?: 'isentia' // added from an Isentia alert (kept when a GSC report for the day is imported later)
 }
 
 export interface FrontPageRow {

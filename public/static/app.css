@@ -357,7 +357,16 @@ mark.rn { padding: 0 .1em; border-radius: 3px; cursor: pointer; color: inherit; 
 .sw-yellow { background: #ffd84d; } .sw-green { background: #5fcf86; } .sw-pink { background: #ff8fb8; } .sw-blue { background: #79acf2; }
 .nb-mini { border: 0; background: var(--surface-2); color: var(--ink); font: 600 .75rem var(--font); padding: .3rem .5rem; border-radius: 6px; cursor: pointer; }
 .note-list { list-style: none; padding: 0; display: grid; gap: .7rem; }
-@media (max-width: 640px) { .note-bar { left: 8px; right: 8px; bottom: 8px; justify-content: space-around; } .note-bar .nb { padding: .4rem .3rem; font-size: .74rem; } }
+@media (max-width: 640px) {
+  .note-bar { left: 6px; right: 6px; bottom: 6px; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: calc(100vw - 12px); }
+  .note-bar::-webkit-scrollbar { display: none; }
+  .note-bar .nb { padding: .45rem .35rem; font-size: .74rem; flex: 0 0 auto; }
+}
+@media (max-width: 400px) { .note-bar .nb-all { font-size: 0; gap: 0; } .note-bar .nb-all input { margin: 0; } .note-bar .nb-all::after { content: 'All'; font-size: .74rem; margin-left: .25rem; } }
+/* Touch screens: comfortable tap targets */
+@media (pointer: coarse) { .btn, .chip-btn, select.input, input.input { min-height: 40px; } .bl-item > summary { padding: .85rem 1rem; } }
+/* Audit filters stack on small screens */
+@media (max-width: 640px) { .audit-filters .field { min-width: calc(50% - .5rem); flex: 1 1 calc(50% - .5rem); } .tbl-filter input { max-width: none; flex: 1; } }
 @media print { .note-bar, .sticky, .note-pop { display: none !important; } mark.rn { background: none; } }
 
 /* ---- Powered by Arsela, beside the title (as in the Maida Vale Brief) ---- */
@@ -513,6 +522,14 @@ mark.rn-has-note { text-decoration: underline dotted; text-underline-offset: 3px
 .note-list .nl-a { display: flex; gap: .4rem; margin-top: .35rem; }
 
 /* Source straight after a story */
-.src-line { margin-top: .55rem; font-size: .82rem; color: var(--muted); }
-.src-line .lbl { margin-right: .3rem; }
+.src-line { margin-top: .55rem; font-size: .8rem; color: var(--muted); }
+.bl-item > .src-line { margin: -.2rem 1.1rem .9rem; }
 .src-line a { font-weight: 600; }
+.warn-t { color: #b45309; }
+
+.audit-filters { gap: .5rem .7rem; flex-wrap: wrap; align-items: flex-end; }
+.audit-filters .field { min-width: 9rem; }
+a.chip { text-decoration: none; }
+.chip-blue { background: #e6f0fb; color: #1d4f91; }
+.tbl-filter { margin: .3rem 0 .5rem; gap: .6rem; align-items: center; }
+.tbl-filter input { max-width: 22rem; padding: .35rem .6rem; }
