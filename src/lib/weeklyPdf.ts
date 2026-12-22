@@ -112,10 +112,54 @@ export async function draftBriefInsight(env: Bindings, headline: string, sourceT
 // Text in visual reading order: rebuilds lines from item positions (top to
 // bottom, left to right). Plain extraction can emit a page's headings after its
 // body text, which breaks parsers that rely on line order.
-export async function pdfToLines(buf: ArrayBuffer, opts: { links?: boolean } = {}): Promise<PdfText> {
+// Tables in a printed email (Outlook "Print to PDF"): each record is a few text rows set close
+// together, its cells wrapped and vertically centred. Under a DATE · HEADLINE · … header row,
+// rows within 8pt form one record; text is put into columns by its x position and written as one
+// tab-separated line, which the report importer reads as a table row.
+type PdfRow = { y: number; parts: { x: number; s: string; w: number }[] }
+type TableState = { cols: { name: string; x: number }[]; rec: { y: number; row: PdfRow }[]; lastY: number; out: string[]; recIdx: number }
+function tableHeader(r: PdfRow): { name: string; x: number }[] | null {
+  const cells = r.parts.filter((q) => q.s.trim())
+  const names = cells.map((q) => q.s.trim().toUpperCase())
+  if (!names.includes('DATE') || !names.some((n) => n === 'HEADLINE')) return null
+  const cols: { name: string; x: number }[] = []
+  for (let i = 0; i < cells.length; i++) {
+    const n = names[i]
+    if (n === 'TITLE' && cols.length && cols[cols.length - 1].name === 'MEDIA') { cols[cols.length - 1].name = 'MEDIA TITLE'; continue }
+    cols.push({ name: n, x: cells[i].x })
+  }
+  return cols.length >= 3 && cols.length <= 6 ? cols : null
+}
+function flushRecord(t: TableState) {
+  if (!t.rec.length) return
+  const cells = t.cols.map(() => [] as string[])
+  for (const { row } of t.rec) {
+    const per = t.cols.map(() => '')
+    for (const q of row.parts) {
+      let i = 0
+      for (let k = 1; k < t.cols.length; k++) if (q.x >= t.cols[k].x - 4) i = k
+      per[i] += q.s
+    }
+    per.forEach((v, i) => { if (v.trim()) cells[i].push(v.replace(/\s+/g, ' ').trim()) })
+  }
+  const line = cells.map((c) => c.join(' ').replace(/\s+/g, ' ').trim())
+  t.rec = []
+  // A record whose date is missing is the end of the one before it (carried over a page break).
+  if (!line[0] && t.recIdx >= 0) {
+    const prev = t.out[t.recIdx].split('\t')
+    t.out[t.recIdx] = prev.map((c, i) => [c, line[i]].filter(Boolean).join(' ')).join('\t')
+    return
+  }
+  t.out.push(line.join('\t'))
+  t.recIdx = t.out.length - 1
+}
+
+export async function pdfToLines(buf: ArrayBuffer, opts: { links?: boolean; tables?: boolean } = {}): Promise<PdfText> {
   const { getDocumentProxy } = await import('unpdf')
   const pdf = await getDocumentProxy(new Uint8Array(buf))
-  const out: string[] = []
+  let out: string[] = []
+  let table = null as TableState | null
+  const endTable = () => { if (table) { flushRecord(table); out = table.out; table = null } }
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p)
     const tc = await page.getTextContent()
@@ -133,8 +177,24 @@ export async function pdfToLines(buf: ArrayBuffer, opts: { links?: boolean } = {
     }
     rows.sort((a, b) => b.y - a.y)
     let prevY: number | null = null
+    if (table) table.lastY = Infinity // a new page: the first rows may finish the record before
     for (const r of rows) {
       r.parts.sort((a, b) => a.x - b.x)
+      if (opts.tables) {
+        const text = r.parts.map((q) => q.s).join('').trim()
+        if (/^\d+ of \d+$/.test(text)) continue // page number
+        const hdr = tableHeader(r)
+        if (hdr) { endTable(); out.push(hdr.map((c) => c.name).join('\t')); table = { cols: hdr, rec: [], lastY: Infinity, out, recIdx: -1 }; prevY = r.y; continue }
+        if (table) {
+          const first = r.parts.find((q) => q.s.trim())
+          if (first && first.x >= table.cols[0].x - 3) {
+            if (table.lastY - r.y > 10.5 && table.rec.length) flushRecord(table)
+            table.rec.push({ y: r.y, row: r }); table.lastY = r.y; prevY = r.y
+            continue
+          }
+          endTable()
+        }
+      }
       let line = '', end: number | null = null
       for (const q of r.parts) {
         if (end !== null && q.x - end > 1.5 && !line.endsWith(' ') && !q.s.startsWith(' ')) line += ' '
@@ -153,7 +213,8 @@ export async function pdfToLines(buf: ArrayBuffer, opts: { links?: boolean } = {
       out.push(line.replace(/\s+$/, '') + marks)
       prevY = r.y
     }
-    out.push('')
+    if (!table) out.push('')
   }
+  endTable()
   return { text: out.join('\n'), pages: pdf.numPages }
 }

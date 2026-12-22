@@ -593,7 +593,7 @@ admin.post('/daily/import-file', async (c) => {
   if (file.size > 20 * 1024 * 1024) return c.json({ ok: false, error: 'File too large (20 MB max).' }, 413)
   const buf = await file.arrayBuffer()
   let text: string
-  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') text = (await pdfToLines(buf)).text
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') text = (await pdfToLines(buf, { tables: true })).text
   else text = new TextDecoder().decode(buf)
   if (isIsentiaAlert(text)) return c.json({ ok: false, error: 'This is an Isentia news alert, not a GSC report. Use "Add an Isentia news alert" below.' }, 422)
   let sourceFile: string | null = null

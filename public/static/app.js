@@ -979,7 +979,7 @@ async function renderAdmin(view) {
     if (!av._tblObs) { av._tblObs = new MutationObserver(() => addTableFilters(av)); av._tblObs.observe(av, { childList: true, subtree: true }) }
   } catch (e) { av.innerHTML = `<div class="banner banner-err">${esc(e.message)}</div>` }
 }
-const STATUS_LABEL = { draft: 'Draft', in_review: 'In review', approved: 'Approved', published: 'Published', placeholder: 'Placeholder' }
+const STATUS_LABEL = { draft: 'Draft', in_review: 'In review', approved: 'Approved — not yet published', published: 'Published', placeholder: 'Placeholder' }
 async function refreshBoot() { S.boot = await api('/api/bootstrap'); S.cache = {} }
 
 async function adminEditions(av) {
@@ -999,7 +999,8 @@ async function openEditionManager(id, onDone) {
   const canEd = can(e.type === 'daily' ? 'daily_edit' : 'weekly_edit'), canPub = can(e.type === 'daily' ? 'daily_publish' : 'weekly_publish')
   const actions = []
   if (canEd && e.status === 'draft') actions.push(['submit', 'Submit for approval', 'btn-primary'])
-  if (canPub && e.status === 'in_review') actions.push(['approve', 'Approve', 'btn-primary'], ['return', 'Return to draft', ''])
+  if (canPub && e.status === 'in_review') actions.push(['approve+publish', 'Approve & publish to readers', 'btn-primary'], ['approve', 'Approve only', ''], ['return', 'Return to draft', ''])
+  if (canPub && e.status === 'draft' && canEd) actions.push(['submit+approve+publish', 'Submit, approve & publish', ''])
   if (canPub && e.status === 'approved') actions.push(['publish', 'Publish to readers', 'btn-primary'], ['return', 'Return to draft', ''])
   if (canPub && e.published_version && !e.withdrawn) actions.push(['withdraw', 'Withdraw from readers', 'btn-danger'])
   if (canPub && e.withdrawn) actions.push(['restore', 'Restore for readers', ''])
@@ -1018,8 +1019,11 @@ async function openEditionManager(id, onDone) {
   $('[data-close]', m).addEventListener('click', close)
   $$('[data-act]', m).forEach((b) => b.addEventListener('click', async () => {
     try {
-      const res = await api(`/api/admin/edition/${encodeURIComponent(id)}/${b.dataset.act}`, { method: 'POST', body: {} })
-      toast(`${b.textContent} — done.${res.warnings?.length ? ' ' + res.warnings.join(' ') : ''}`)
+      // Several steps in one click (e.g. approve and publish) run in order and stop at the first error.
+      let res = {}
+      for (const step of b.dataset.act.split('+')) res = await api(`/api/admin/edition/${encodeURIComponent(id)}/${step}`, { method: 'POST', body: {} })
+      const live = /publish/.test(b.dataset.act)
+      toast(`${b.textContent} — done.${live ? ' Readers can see it now.' : b.dataset.act === 'approve' ? ' Not yet visible to readers: press “Publish to readers”.' : ''}${res.warnings?.length ? ' ' + res.warnings.join(' ') : ''}`, 6000)
       await refreshBoot(); m.remove(); openEditionManager(id, onDone)
     } catch (err) { toast(err.message + (err.data?.issues ? ' ' + err.data.issues.join(' ') : ''), 6000) }
   }))

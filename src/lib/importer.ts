@@ -171,7 +171,8 @@ const BOILERPLATE = /^(for other related news|please refer to the table|thank yo
 // transfer encoding, so pasted text, .eml, .html and .txt all reach the parser as plain lines.
 export function decodeMime(raw: string): string {
   const head = raw.slice(0, 4000)
-  if (!/^(mime-version|content-type|from|received|return-path|delivered-to):/im.test(head)) return raw
+  // A raw email has MIME headers; a printed one (PDF) only shows From:/To: lines, so it is left as it is.
+  if (!/^(mime-version|content-type):/im.test(raw.slice(0, 80000)) || !/^(from|received|return-path|delivered-to|subject|date|mime-version):/im.test(head)) return raw
   const decode = (body: string, cte: string, charset: string) => {
     let bytes: Uint8Array
     if (/base64/i.test(cte)) { try { const b = atob(body.replace(/\s+/g, '')); bytes = Uint8Array.from(b, (ch) => ch.charCodeAt(0)) } catch { return body } }
@@ -184,7 +185,13 @@ export function decodeMime(raw: string): string {
       }
       bytes = Uint8Array.from(out)
     } else return body
-    try { return new TextDecoder(/1252|8859/i.test(charset) ? 'windows-1252' : 'utf-8').decode(bytes) } catch { return new TextDecoder().decode(bytes) }
+    // Use the part's own character set (e.g. gb2312 for Chinese headlines); UTF-8 if it is unknown.
+    const cs = (charset || '').trim().toLowerCase()
+    for (const enc of [/^(us-ascii|iso-8859-1|latin1)$/.test(cs) || /1252/.test(cs) ? 'windows-1252' : cs === 'gb2312' ? 'gbk' : cs, 'utf-8']) {
+      if (!enc) continue
+      try { return new TextDecoder(enc).decode(bytes) } catch { /* unsupported label: try the next */ }
+    }
+    return new TextDecoder().decode(bytes)
   }
   const parts: { type: string; body: string }[] = []
   const walk = (chunk: string) => {
@@ -282,7 +289,7 @@ export function parseGscReport(raw: string, tax: Taxonomy, opts: { editionDate?:
       const src = t.match(/^(source|link|url|sumber|media|publisher)\s*[:：-]\s*(.*)$/i)
       if (m && current) { field = 'brief'; current.brief += m[2] + ' '; continue }
       if (ins && current) { field = 'insight'; current.insight += ins[2] + ' '; continue }
-      const isNewItem = /^(\d+[.)]|[•●▪*-])\s+/.test(t) || /^\[.+\]\(/.test(t)
+      const isNewItem = /^(\d+[.)]|[ivxIVX]{1,4}[.)]|[•●▪*-])\s+/.test(t) || /^\[.+\]\(/.test(t)
       if (!isNewItem && (src || URL_RE.test(t)) && current) {
         const u = t.match(URL_RE)
         if (u && !current.url) current.url = cleanUrl(u[0])
@@ -294,10 +301,10 @@ export function parseGscReport(raw: string, tax: Taxonomy, opts: { editionDate?:
         field = null
         continue
       }
-      if (field && current && !/^\d+[.)]\s/.test(t) && !/^[•●▪-]\s/.test(t)) { current[field] += t + ' '; continue }
+      if (field && current && !/^(\d+|[ivxIVX]{1,4})[.)]\s/.test(t) && !/^[•●▪-]\s/.test(t)) { current[field] += t + ' '; continue }
       // A new headline (optionally numbered/bulleted, optionally with "(Publisher, date)")
       pushHighlight()
-      let headline = t.replace(/^(\d+[.)]|[•●▪*-])\s*/, '').replace(/\*\*/g, '')
+      let headline = t.replace(/^(\d+[.)]|[ivxIVX]{1,4}[.)]|[•●▪*-])\s*/, '').replace(/\*\*/g, '')
       let mdUrl = ''
       const md = headline.match(/^\[(.+)\]\((https?:\/\/[^\s)]+)\)\s*(.*)$/)
       if (md) { headline = (md[1] + ' ' + md[3]).trim(); mdUrl = md[2] }
@@ -345,7 +352,9 @@ export function parseGscReport(raw: string, tax: Taxonomy, opts: { editionDate?:
         continue
       }
       if (d.ambiguous) flags.push({ level: 'warning', where: headline.slice(0, 50), message: `Date "${cellsNoUrl[iDate]}" read as DD/MM.` })
-      const media = (cellsNoUrl[iMedia] || '').trim() || (cells[iMedia] && URL_RE.test(cells[iMedia]) ? publisherFromUrl(cells[iMedia].match(URL_RE)![0]) : '')
+      const mediaRaw = (cellsNoUrl[iMedia] || '').trim() || (cells[iMedia] && URL_RE.test(cells[iMedia]) ? publisherFromUrl(cells[iMedia].match(URL_RE)![0]) : '')
+      // A bare web address as the media title ("www.thestar.com.my") reads as the publisher's name.
+      const media = /^(www\.)?[\w-]+(\.[\w-]+)+\/?$/i.test(mediaRaw) ? publisherFromUrl('https://' + mediaRaw.replace(/\/$/, '')) || mediaRaw : mediaRaw
       if (section === 'front') {
         const fr: FrontPageRow = { id: `f${++n}`, date: d.iso, headline, lang: langOf(headline), media, attachment: null }
         data.front_page.push(fr)
