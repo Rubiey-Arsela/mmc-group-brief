@@ -4,7 +4,7 @@
 
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import type { AppEnv, DailyData, DailyDigest, DigestItem, EditionRow, Indicator, ReportType, Role, Session, WeeklyData, Workspace } from './lib/types'
+import type { AppEnv, Bindings, DailyData, DailyDigest, DigestItem, EditionRow, Indicator, ReportType, Role, Session, WeeklyData, Workspace } from './lib/types'
 import { REPORT_TYPES, ROLES, WORKSPACES } from './lib/types'
 import {
   audit, can, canEdit, canPublish, clearSessionCookie, isStaff, loadSession, login, originGuard, permissionsOf, requirePerm,
@@ -18,6 +18,7 @@ import { ask, buildDocs, recognisedTerms, searchArchive } from './lib/ask'
 import { parseGscReport, toPlainText } from './lib/importer'
 import { parseDigest, byArticleDate, mergeDigest } from './lib/digest'
 import { readLink, draftNews, type NewsSource } from './lib/newsReader'
+import { backupDatabase, listBackups } from './lib/backup'
 import { getTranslation, listenScript, speakEnglish, visibleTranslation, warmAudio } from './lib/i18n'
 import { EMBEDDED, ASSET_VERSION } from './embedded-static'
 import { detectWeeklyDates, draftBriefInsight, extractWeekly, pdfToLines, pdfToText } from './lib/weeklyPdf'
@@ -669,6 +670,17 @@ admin.post('/daily/digest', async (c) => {
   return c.json({ ok: true, saved, plan })
 })
 
+// ---- Database backups (daily by cron; platform admins can list them or run one now)
+admin.get('/backups', async (c) => {
+  if (!c.get('session').roles.includes('platform_admin')) return c.json({ ok: false, error: 'Only a platform admin can see backups.' }, 403)
+  return c.json({ ok: true, backups: await listBackups(c.env) })
+})
+admin.post('/backups/run', async (c) => {
+  const s = c.get('session')
+  if (!s.roles.includes('platform_admin')) return c.json({ ok: false, error: 'Only a platform admin can run a backup.' }, 403)
+  return c.json({ ok: true, ...(await backupDatabase(c.env, s.name)) })
+})
+
 // ---- Weekly PDF upload
 admin.post('/weekly/upload', async (c) => {
   const s = c.get('session')
@@ -1038,4 +1050,10 @@ app.onError((err, c) => {
   return c.json({ ok: false, error: 'Something went wrong. Please try again.' }, 500)
 })
 
-export default app
+// fetch serves the app; scheduled runs the daily backup (cron in wrangler config, 02:30 MYT).
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledEvent, env: Bindings, ctx: ExecutionContext) {
+    ctx.waitUntil(backupDatabase(env).catch((e) => console.error('backup failed', e)))
+  },
+}

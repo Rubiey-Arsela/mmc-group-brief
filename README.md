@@ -32,7 +32,7 @@ public/static/        app.js (client), app.css (Arsela tokens), MMC + Arsela log
 migrations/           0001 schema · 0002 taxonomy · 0003 (empty: demo content now in seed/local/) · 0004 email domains
 seed/                 taxonomy.mjs, daily-demo.mjs (placeholders/illustrative)
 seed/local/           git-ignored — real GSC text, the representative weekly editions and demo.sql; never commit
-scripts/              build-seed, create-code, load-gsc, e2e
+scripts/              build-seed, create-code, load-gsc, load-digest, restore-backup, deploy-worker, e2e
 ```
 
 ## Local development
@@ -118,6 +118,26 @@ node scripts/create-code.mjs --remote --config wrangler.worker.json --label "MMC
 5. Deploy. The live review site is a Worker with static files embedded: `CLOUDFLARE_ACCOUNT_ID=... ./scripts/deploy-worker.sh`. It creates or reuses its own D1 and R2, applies migrations and deploys to `https://mmc-group-brief.<subdomain>.workers.dev`. For Pages instead: `npm run deploy`. In Claude cloud sessions `wrangler pages deploy` fails at the asset upload step, because the network proxy replaces the upload token. There, upload the built `_worker.js` with static files embedded through the Pages deployments API instead.
 
 Rollback: Pages keeps previous deployments, so you can promote an older one from the dashboard. Editions keep every published version: use Admin → Editions → Restore.
+
+## Backups
+
+The Worker backs up the whole database every day at 02:30 MYT (cron `30 18 * * *` UTC, set in `scripts/deploy-worker.sh`). Each snapshot is one gzipped JSON file in the app's private R2 bucket, at `backups/auto/YYYY-MM-DD/mmc-group-brief-db.json.gz`. Snapshots older than 30 days are deleted. Every run is written to the audit log. Platform admins can list snapshots (`GET /api/admin/backups`) or run one now (`POST /api/admin/backups/run`). D1's own point-in-time recovery (Time Travel) is also available.
+
+To restore, download a snapshot and turn it into SQL, check it, then load it:
+
+```bash
+npx wrangler r2 object get mmc-group-brief-files/backups/auto/2026-12-23/mmc-group-brief-db.json.gz --remote --config wrangler.worker.json --file snap.json.gz
+```
+
+```bash
+node scripts/restore-backup.mjs snap.json.gz restore.sql
+```
+
+```bash
+npx wrangler d1 execute <database> --remote --config wrangler.worker.json --file restore.sql
+```
+
+The SQL replaces each table's rows with the snapshot's. It holds every record (emails, notes, hashed codes): keep it private, never commit it, and delete it after use.
 
 ## To confirm before production
 
