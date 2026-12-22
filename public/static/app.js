@@ -92,7 +92,7 @@ const S = {
 const BM = {
   'Executive Summary': 'Ringkasan Eksekutif', 'Full Report': 'Laporan Penuh', 'Ask': 'Tanya', 'Trends': 'Trend', 'Macro Indicators': 'Penunjuk Makro', 'Search Archive': 'Cari Arkib', 'Watchlist': 'Senarai Pantau', 'Admin': 'Admin',
   'Daily Brief': 'Ringkasan Harian', 'Weekly Brief': 'Ringkasan Mingguan', 'Sign out': 'Log keluar', 'Signed in as': 'Log masuk sebagai', 'Guide': 'Panduan',
-  'Published': 'Diterbitkan', 'Share ▾': 'Kongsi ▾', 'Export ▾': 'Eksport ▾', '+ Add news': '+ Tambah berita', '+ Add news ▾': '+ Tambah berita ▾', 'One story': 'Satu berita', 'GSC report': 'Laporan GSC', 'Link, PDF, screenshot or pasted text': 'Pautan, PDF, tangkapan skrin atau teks', 'Paste text or email, or upload .eml, HTML or PDF': 'Tampal teks atau e-mel, atau muat naik .eml, HTML atau PDF', 'Coverage': 'Liputan',
+  'Published': 'Diterbitkan', 'Share ▾': 'Kongsi ▾', 'Export ▾': 'Eksport ▾', '+ Add news': '+ Tambah berita', '+ Add news ▾': '+ Tambah berita ▾', 'Source': 'Sumber', 'Search for this article': 'Cari artikel ini', 'No link was supplied with this item, so this searches for it': 'Tiada pautan dibekalkan untuk berita ini, jadi ini mencarinya', 'Edit highlight': 'Sunting serlahan', 'Your highlight': 'Serlahan anda', 'Highlighted by': 'Diserlahkan oleh', 'Colour': 'Warna', 'Your comment (optional, private)': 'Komen anda (pilihan, peribadi)', 'Why this matters to you…': 'Mengapa ini penting kepada anda…', 'Save': 'Simpan', 'Delete highlight': 'Padam serlahan', 'Delete this highlight?': 'Padam serlahan ini?', 'Highlight saved.': 'Serlahan disimpan.', 'Highlight deleted.': 'Serlahan dipadam.', 'Your highlight — click to edit or delete': 'Serlahan anda — klik untuk sunting atau padam', 'Edit': 'Sunting', 'Open': 'Buka', 'Delete': 'Padam', 'One story': 'Satu berita', 'GSC report': 'Laporan GSC', 'Link, PDF, screenshot or pasted text': 'Pautan, PDF, tangkapan skrin atau teks', 'Paste text or email, or upload .eml, HTML or PDF': 'Tampal teks atau e-mel, atau muat naik .eml, HTML atau PDF', 'Coverage': 'Liputan',
   'Combined news: <b>supplied by GSC</b> and <b>wider news</b>': 'Berita gabungan: <b>dibekalkan oleh GSC</b> dan <b>berita lain</b>',
   'All Groups': 'Semua Kumpulan', 'MMC Group': 'Kumpulan MMC', 'Albukhary Group': 'Kumpulan Albukhary', 'All companies': 'Semua syarikat', 'Cards': 'Kad', 'Table': 'Jadual', 'Wording': 'Teks asal',
   'Daily Brief · MMC Group Media Monitoring': 'Ringkasan Harian · Pemantauan Media Kumpulan MMC',
@@ -591,7 +591,7 @@ function wnSection(d, opts = {}) {
   return `${chips}${blocks}<p class="tiny muted" style="margin-top:.5rem">${esc(T(WN_NOTE_EN))}</p>`
 }
 function wnTable(items) {
-  return `<div class="table-wrap"><table class="data"><thead><tr><th>${T('Headline')}</th><th>${T('Relevant to')}</th><th>${T('What happened')}</th><th>${T('Impact')}</th><th>${T('Source')}</th></tr></thead><tbody>${items.map((it) => `<tr id="wn-${esc(it.id)}"><td><b>${esc(wx(it, 'headline'))}</b></td><td class="small">${esc(it.company_ids.map(companyName).join(', ') || '—')}</td><td class="small">${esc(wx(it, 'what'))}</td><td class="small">${esc(wx(it, 'impact'))}</td><td class="small">${esc(it.source)}${it.source_date ? ' · ' + esc(fmtShort(it.source_date)) : ''}</td></tr>`).join('')}</tbody></table></div>`
+  return `<div class="table-wrap"><table class="data"><thead><tr><th>${T('Headline')}</th><th>${T('Relevant to')}</th><th>${T('What happened')}</th><th>${T('Impact')}</th><th>${T('Source')}</th></tr></thead><tbody>${items.map((it) => `<tr id="wn-${esc(it.id)}"><td><b>${esc(wx(it, 'headline'))}</b></td><td class="small">${esc(it.company_ids.map(companyName).join(', ') || '—')}</td><td class="small">${esc(wx(it, 'what'))}</td><td class="small">${esc(wx(it, 'impact'))}</td><td class="small">${(it.links || []).filter((l) => safeUrl(l.url)).length ? (it.links || []).filter((l) => safeUrl(l.url)).map((l) => `<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.label || wnHost(l.url))} ↗</a>`).join(', ') : esc(it.source)}${it.source_date ? ' · ' + esc(fmtShort(it.source_date)) : ''}</td></tr>`).join('')}</tbody></table></div>`
 }
 function wireWn(view, rerender) {
   $$('[data-wnind]', view).forEach((b) => b.addEventListener('click', () => { S.wnInd = b.dataset.wnind; const y = scrollY; rerender(); scrollTo(0, y) }))
@@ -599,7 +599,17 @@ function wireWn(view, rerender) {
 function wnList(items, limit) {
   const shown = limit ? items.slice(0, limit) : items
   return `<div class="panel brief-list">${shown.map((it) => `<details class="bl-item" id="wn-${esc(it.id)}"><summary><span class="bl-h">${esc(wx(it, 'headline'))}</span><span class="bl-m">${it.company_ids.length ? `<span class="dot ${digestRank(it) === 0 ? 'dot-mmc' : 'dot-ab'}"></span> ` : ''}${esc(it.company_ids.map(companyName).slice(0, 2).join(' · ') || T('Market & policy'))}${it.source ? ' · ' + esc(it.source) : ''}</span></summary>
-    ${it.what ? `<p><span class="lbl">${T('What happened')}</span> ${esc(wx(it, 'what'))}</p>` : ''}${it.impact ? `<div class="insight wn"><span class="lbl">${T('Impact')}</span> ${esc(wx(it, 'impact'))}</div>` : ''}</details>`).join('')}</div>`
+    ${it.what ? `<p><span class="lbl">${T('What happened')}</span> ${esc(wx(it, 'what'))}</p>` : ''}${it.impact ? `<div class="insight wn"><span class="lbl">${T('Impact')}</span> ${esc(wx(it, 'impact'))}</div>` : ''}${wnSource(it)}</details>`).join('')}</div>`
+}
+// Source links for a wider-news item, shown straight after the story.
+function wnHost(u) { try { return new URL(u).hostname.replace(/^www\d*\./, '') } catch { return '' } }
+function wnSource(it, opts = {}) {
+  const links = (it.links || []).filter((l) => safeUrl(l.url))
+  const when = it.source_date ? ` · ${esc(fmtDate(it.source_date))}` : ''
+  if (links.length) return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}"><span class="lbl">${T('Source')}</span> ${links.map((l) => `<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" data-src-link>${esc(l.label || wnHost(l.url) || T('Original article'))} ↗</a>`).join(' · ')}${when}</div>`
+  if (!it.source) return ''
+  const q = encodeURIComponent(`"${it.headline}" ${it.source.split('·')[0].replace(/,.*$/, '').trim()}`)
+  return `<div class="src-line${opts.cls ? ' ' + opts.cls : ''}"><span class="lbl">${T('Source')}</span> ${esc(it.source)}${when} · <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener noreferrer" title="${T('No link was supplied with this item, so this searches for it')}">${T('Search for this article')} ↗</a></div>`
 }
 function digestCard(it) {
   const r = digestRank(it)
@@ -608,7 +618,7 @@ function digestCard(it) {
     <h3>${esc(wx(it, 'headline'))}</h3>
     ${it.what ? `<p><span class="lbl">${T('What happened')}</span> ${esc(wx(it, 'what'))}</p>` : ''}
     ${it.impact ? `<div class="insight wn"><span class="lbl">${T('Impact')}</span> ${esc(wx(it, 'impact'))}</div>` : ''}
-    <div class="story-meta">${it.source ? `<span>${T('Source:')} ${esc(it.source)}</span>` : ''}${it.source_date ? `<span>${esc(fmtDate(it.source_date))}</span>` : ''}</div>
+    ${wnSource(it)}
   </article>`
 }
 
@@ -1363,22 +1373,26 @@ function paintNotes(view) {
 function wrapRow(box, tr) { const r = document.createElement('tr'); r.className = 'sticky-row no-print'; const td = document.createElement('td'); td.colSpan = tr.children.length; td.appendChild(box); r.appendChild(td); return r }
 async function reloadNotes(view) { $$('.sticky-row', view).forEach((x) => x.remove()); unmarkAll(view); notesState.ed = null; await notesLayer(view, S.cache[S.editionId]) }
 function unmarkAll(view) { $$('mark.rn', view).forEach((m) => { m.replaceWith(document.createTextNode(m.textContent)) }); view.normalize() }
+// Text inside a closed <details> (other than its summary) is not on screen.
+function hiddenInDetails(el) { for (let d = el.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) { const sum = d.querySelector(':scope > summary'); if (!sum || !sum.contains(el)) return true } return false }
 function markText(root, n) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement.closest('.sticky, mark.rn, script, style, button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) })
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (t) => (t.parentElement.closest('.sticky, mark.rn, script, style, button, .print-head') || !t.parentElement.getClientRects().length || hiddenInDetails(t.parentElement) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) }) // visible text only
   let t
   while ((t = walker.nextNode())) {
     const i = t.data.indexOf(n.quote)
     if (i < 0) continue
     const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + n.quote.length)
     const m = document.createElement('mark'); m.className = `rn rn-${NOTE_COLORS.includes(n.color) ? n.color : 'yellow'}`; m.dataset.note = n.id
-    m.title = n.mine ? 'Your highlight — click to change or remove' : `Highlighted by ${n.author_name}`
+    m.title = (n.body ? n.body + '\n\n' : '') + (n.mine ? T('Your highlight — click to edit or delete') : `${T('Highlighted by')} ${n.author_name}`)
+    if (n.body) m.classList.add('rn-has-note')
     r.surroundContents(m); return
   }
 }
 function offerHighlight(view) {
-  $$('.note-pop').forEach((x) => x.remove())
   const sel = getSelection()
+  // A plain click (no text selected) leaves open pop-ups alone, such as the highlight editor.
   if (!sel || sel.isCollapsed || !sel.rangeCount) return
+  $$('.note-pop').forEach((x) => x.remove())
   const range = sel.getRangeAt(0)
   const quote = sel.toString().replace(/\s+/g, ' ').trim()
   if (quote.length < 3 || !view.contains(range.commonAncestorContainer)) return
@@ -1398,17 +1412,39 @@ function offerHighlight(view) {
   setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('mousedown', off) } }), 0)
 }
 function onMarkClick(e, view) {
-  const m = e.target.closest && e.target.closest('mark.rn'); if (!m) return
+  const m = e.target.closest && e.target.closest('mark.rn'); if (!m || m.closest('.note-list, .hl-editor')) return
   const n = notesState.list.find((x) => x.id === m.dataset.note); if (!n) return
+  e.preventDefault() // a highlight inside a headline link opens the editor, not the article
+  editHighlight(view, n, m)
+}
+// Edit a highlight: colour, your own comment, or delete. Anchored to the mark, or centred when it
+// is not on screen (for example a highlight made in English while the Bahasa Melayu text is shown).
+function editHighlight(view, n, markEl, after) {
   $$('.note-pop').forEach((x) => x.remove())
-  const r = m.getBoundingClientRect()
-  const pop = document.createElement('div'); pop.className = 'note-pop no-print'
-  pop.style.top = `${r.top + scrollY - 46}px`; pop.style.left = `${Math.max(8, r.left + scrollX)}px`
-  pop.innerHTML = (n.mine ? NOTE_COLORS.map((c) => `<button type="button" class="sw sw-${c}" data-c="${c}"></button>`).join('') : `<span class="tiny" style="padding:0 .4rem">${esc(n.author_name)}</span>`) + '<button type="button" class="nb-mini" data-rm>Remove</button>'
+  const pop = document.createElement('div'); pop.className = 'note-pop hl-editor no-print'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', T('Edit highlight'))
+  if (markEl) { const r = markEl.getBoundingClientRect(); pop.style.top = `${r.bottom + scrollY + 8}px`; pop.style.left = `${Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - 340))}px` }
+  else { pop.style.position = 'fixed'; pop.style.top = '30%'; pop.style.left = `${Math.max(8, innerWidth / 2 - 165)}px` }
+  pop.innerHTML = `<div class="hle-h"><b>${n.mine ? T('Your highlight') : `${T('Highlighted by')} ${esc(n.author_name)}`}</b><button type="button" class="hle-x" data-x aria-label="${T('Close')}">✕</button></div>
+    <div class="hle-q"><mark class="rn rn-${esc(NOTE_COLORS.includes(n.color) ? n.color : 'yellow')}">${esc(n.quote.length > 140 ? n.quote.slice(0, 140) + '…' : n.quote)}</mark></div>
+    ${n.mine ? `<div class="hle-sw" role="group" aria-label="${T('Colour')}">${NOTE_COLORS.map((c) => `<button type="button" class="sw sw-${c}" data-c="${c}" aria-label="${c}" aria-pressed="${c === n.color}"></button>`).join('')}</div>
+    <label class="tiny muted" for="hleBody">${T('Your comment (optional, private)')}</label><textarea id="hleBody" class="input" rows="3" maxlength="2000" placeholder="${T('Why this matters to you…')}">${esc(n.body || '')}</textarea>` : (n.body ? `<p class="small" style="margin:.2rem 0">${esc(n.body)}</p>` : '')}
+    <div class="hle-a">${n.mine ? `<button type="button" class="btn btn-sm btn-primary" data-save>${T('Save')}</button>` : ''}<button type="button" class="btn btn-sm hle-del" data-rm>🗑 ${T('Delete highlight')}</button></div>`
   document.body.appendChild(pop)
-  $$('[data-c]', pop).forEach((b) => b.addEventListener('click', async () => { pop.remove(); await api(`/api/notes/${n.id}`, { method: 'PUT', body: { color: b.dataset.c } }); reloadNotes(view) }))
-  $('[data-rm]', pop).addEventListener('click', async () => { pop.remove(); await api(`/api/notes/${n.id}`, { method: 'DELETE' }); reloadNotes(view) })
-  setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!pop.contains(ev.target)) { pop.remove(); document.removeEventListener('mousedown', off) } }), 0)
+  let color = n.color
+  const close = () => { pop.remove(); document.removeEventListener('mousedown', off); document.removeEventListener('keydown', onKey) }
+  const off = (ev) => { if (!pop.contains(ev.target)) close() }
+  const onKey = (ev) => { if (ev.key === 'Escape') close() }
+  const done = () => { close(); reloadNotes(view); after && after() }
+  $$('[data-c]', pop).forEach((b) => b.addEventListener('click', () => { color = b.dataset.c; $$('[data-c]', pop).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); $('.hle-q mark', pop).className = `rn rn-${color}` }))
+  $('[data-x]', pop).addEventListener('click', close)
+  $('[data-save]', pop)?.addEventListener('click', async () => {
+    try { await api(`/api/notes/${n.id}`, { method: 'PUT', body: { color, body: $('#hleBody', pop).value } }); toast(T('Highlight saved.')); done() } catch (err) { toast(err.message) }
+  })
+  $('[data-rm]', pop).addEventListener('click', async () => {
+    if (!confirm(T('Delete this highlight?'))) return
+    try { await api(`/api/notes/${n.id}`, { method: 'DELETE' }); toast(T('Highlight deleted.')); done() } catch (err) { toast(err.message) }
+  })
+  setTimeout(() => { document.addEventListener('mousedown', off); document.addEventListener('keydown', onKey); $('#hleBody', pop)?.focus() }, 0)
 }
 function startPlacing(view, ed, kind) {
   document.body.classList.add('placing')
@@ -1441,9 +1477,20 @@ function noteDialog(view, quote, kind, anchor, existing) {
 function openNotesList(view, ed) {
   const list = notesState.list.filter((n) => notesState.all || n.mine)
   const m = modal(`<div class="row"><h2 style="font-size:1.15rem;margin:0">${notesState.all ? "Everyone's" : 'My'} notes on this edition</h2><span class="spacer"></span><button class="btn btn-sm" data-close>Close</button></div>
-    ${list.length ? `<ul class="note-list">${list.map((n) => `<li><span class="chip ${n.kind === 'feedback' ? 'chip-mmc' : 'chip-grey'}">${n.kind === 'feedback' ? 'Feedback' : n.kind === 'highlight' ? 'Highlight' : 'Note'}</span> ${n.kind === 'highlight' ? `<mark class="rn rn-${esc(n.color)}">${esc(n.quote)}</mark>` : esc(n.body)}<br><span class="tiny muted">${n.mine ? 'You' : esc(n.author_name)} · ${esc(fmtTs(n.created_at))}${n.anchor ? ` · <a href="#" data-goto="${esc(n.anchor)}">show in Brief</a>` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">No notes yet. Use “Add note”, “Feedback” or select text to highlight.</p>'}`)
+    ${list.length ? `<ul class="note-list">${list.map((n) => `<li><span class="chip ${n.kind === 'feedback' ? 'chip-mmc' : 'chip-grey'}">${n.kind === 'feedback' ? 'Feedback' : n.kind === 'highlight' ? 'Highlight' : 'Note'}</span> ${n.kind === 'highlight' ? `<mark class="rn rn-${esc(n.color)}">${esc(n.quote)}</mark>${n.body ? `<div class="small" style="margin-top:.2rem">💬 ${esc(n.body)}</div>` : ''}` : esc(n.body)}<br><span class="tiny muted">${n.mine ? 'You' : esc(n.author_name)} · ${esc(fmtTs(n.created_at))}${n.anchor ? ` · <a href="#" data-goto="${esc(n.anchor)}">show in Brief</a>` : ''}</span>${n.kind === 'highlight' ? `<div class="nl-a"><button type="button" class="btn btn-sm" data-hled="${esc(n.id)}">${n.mine ? '✏️ ' + T('Edit') : T('Open')}</button><button type="button" class="btn btn-sm hle-del" data-hldel="${esc(n.id)}">🗑 ${T('Delete')}</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No notes yet. Use “Add note”, “Feedback” or select text to highlight.</p>'}`)
   $('[data-close]', m).addEventListener('click', () => m.remove())
   $$('[data-goto]', m).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); m.remove(); document.getElementById(a.dataset.goto)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }))
+  const byId = (id) => notesState.list.find((x) => x.id === id)
+  $$('[data-hled]', m).forEach((b) => b.addEventListener('click', () => {
+    const n = byId(b.dataset.hled); if (!n) return
+    m.remove()
+    const mark = document.querySelector(`mark.rn[data-note="${CSS.escape(n.id)}"]`)
+    if (mark) { mark.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => editHighlight(view, n, mark), 350) } else editHighlight(view, n, null)
+  }))
+  $$('[data-hldel]', m).forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(T('Delete this highlight?'))) return
+    try { await api(`/api/notes/${b.dataset.hldel}`, { method: 'DELETE' }); m.remove(); toast(T('Highlight deleted.')); await reloadNotes(view); openNotesList(view, ed) } catch (err) { toast(err.message) }
+  }))
 }
 async function adminNotes(av, kind = '') {
   const { notes } = await api(`/api/admin/notes${kind ? '?kind=' + kind : ''}`)

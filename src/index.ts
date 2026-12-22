@@ -600,21 +600,23 @@ admin.post('/daily/import-file', async (c) => {
 admin.post('/daily/digest', async (c) => {
   const s = c.get('session')
   if (!canEdit(s, 'daily')) return c.json({ ok: false, error: 'Requires a daily editor role.' }, 403)
-  let text = '', mode = 'preview', only = '' // only: save into this one edition id
+  let text = '', mode = 'preview', only = '', linksOnly = false // only: save into this one edition id; linksOnly: add article links, no new items
   if ((c.req.header('content-type') || '').includes('multipart/form-data')) {
     const form = await c.req.formData().catch(() => null)
     const file = form?.get('file') as File | null
     if (!file || typeof file === 'string') return c.json({ ok: false, error: 'Choose a file.' }, 400)
     if (file.size > 20 * 1024 * 1024) return c.json({ ok: false, error: 'File too large (20 MB max).' }, 413)
     const buf = await file.arrayBuffer()
-    text = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? (await pdfToLines(buf)).text : toPlainText(new TextDecoder().decode(buf))
+    text = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? (await pdfToLines(buf, { links: true })).text : toPlainText(new TextDecoder().decode(buf))
     mode = String(form!.get('mode') || 'preview')
     only = String(form!.get('only') || '')
+    linksOnly = form!.get('links_only') === '1'
   } else {
     const b = await c.req.json<any>().catch(() => ({}))
     text = typeof b.text === 'string' ? toPlainText(b.text.slice(0, 2_000_000)) : ''
     mode = b.mode || 'preview'
     only = String(b.only || '')
+    linksOnly = b.links_only === true || b.links_only === '1'
   }
   if (!text.trim()) return c.json({ ok: false, error: 'Paste the wider news, or choose a PDF, email (.eml), HTML or text file.' }, 400)
   const tax = await loadTaxonomy(c.env.DB)
@@ -625,7 +627,7 @@ admin.post('/daily/digest', async (c) => {
   const dates = [...new Set([...raw.days.map((d) => d.date), ...parsed.days.map((d) => d.date)])].sort()
   const byDate = new Map(parsed.days.map((d) => [d.date, d.digest]))
   const plan = [] as { date: string; edition_id: string; items: number; action: string }[]
-  const work = [] as { row: EditionRow; digest: DailyDigest; added: number }[]
+  const work = [] as { row: EditionRow; digest: DailyDigest; added: number; linked?: number }[]
   // Resolve each article date to a Brief. A date with no Brief (a weekend or public holiday)
   // goes to the next Brief within three days, which covers it; the article keeps its own date.
   const targets = new Map<string, { row: EditionRow; digest: DailyDigest; dates: string[] }>()
@@ -651,20 +653,21 @@ admin.post('/daily/digest', async (c) => {
   for (const { row, digest, dates: ds } of targets.values()) {
     const date = row.id.slice(2), n = digest.items.length
     // Merge with the wider news the edition already has; nothing is removed.
-    const m = mergeDigest(safeJson<DailyData>(row.data, emptyDaily()).digest, digest, date)
+    const m = mergeDigest(safeJson<DailyData>(row.data, emptyDaily()).digest, digest, date, { linksOnly })
     const from = ds.length === 1 && ds[0] === date ? '' : ` (articles dated ${ds.join(', ')})`
-    if (!m.added) { plan.push({ date, edition_id: row.id, items: n, action: 'no change — every item is already in this edition' + from }); continue }
+    if (!m.added && !m.linked) { plan.push({ date, edition_id: row.id, items: n, action: 'no change — every item is already in this edition' + from }); continue }
+    const linkNote = m.linked ? `${m.added ? ', ' : ''}add article links to ${m.linked} item(s) already there` : ''
     if (only && row.id !== only) { plan.push({ date, edition_id: row.id, items: n, action: `not saved — only ${only} was chosen` + from }); continue }
-    plan.push({ date, edition_id: row.id, items: n, action: `add ${m.added} new item(s)${m.already ? `, ${m.already} already there` : ''} (new draft)${from}` })
-    work.push({ row, digest: m.digest, added: m.added })
+    plan.push({ date, edition_id: row.id, items: n, action: `${m.added ? `add ${m.added} new item(s)${m.already ? `, ${m.already} already there` : ''}` : ''}${linkNote} (new draft)${from}` })
+    work.push({ row, digest: m.digest, added: m.added, linked: m.linked })
   }
   if (mode !== 'save') return c.json({ ok: true, preview: { ...parsed, plan } })
   if (parsed.flags.some((f) => f.level === 'error')) return c.json({ ok: false, error: 'The digest has blocking errors; nothing was saved.', preview: { ...parsed, plan } }, 422)
   const saved: string[] = []
-  for (const { row, digest, added } of work) {
+  for (const { row, digest, added, linked } of work) {
     const data = safeJson<DailyData>(row.data, emptyDaily())
     data.digest = digest
-    await writeWorking(c, row, data, 'digest', `Added ${added} wider news item(s), filed by article date (${digest.items.length} in total)`)
+    await writeWorking(c, row, data, 'digest', `Added ${added} wider news item(s)${linked ? ` and article links to ${linked}` : ''}, filed by article date (${digest.items.length} in total)`)
     saved.push(row.id)
   }
   return c.json({ ok: true, saved, plan })

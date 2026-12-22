@@ -113,6 +113,7 @@ export interface DigestItem {
   impact: string // the digest's own impact line — AI-generated assessment
   source: string
   source_date: string
+  links?: { url: string; label: string }[] // the article itself, when the digest links to it
   company_ids: string[]
   _pillars?: string
 }

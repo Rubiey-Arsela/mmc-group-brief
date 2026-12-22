@@ -112,13 +112,17 @@ export async function draftBriefInsight(env: Bindings, headline: string, sourceT
 // Text in visual reading order: rebuilds lines from item positions (top to
 // bottom, left to right). Plain extraction can emit a page's headings after its
 // body text, which breaks parsers that rely on line order.
-export async function pdfToLines(buf: ArrayBuffer): Promise<PdfText> {
+export async function pdfToLines(buf: ArrayBuffer, opts: { links?: boolean } = {}): Promise<PdfText> {
   const { getDocumentProxy } = await import('unpdf')
   const pdf = await getDocumentProxy(new Uint8Array(buf))
   const out: string[] = []
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p)
     const tc = await page.getTextContent()
+    // Web links in the PDF (for example behind a source name). Only http(s); the export's own page links are skipped.
+    const annots = opts.links
+      ? ((await page.getAnnotations()) as any[]).filter((a) => a && a.subtype === 'Link' && typeof a.url === 'string' && /^https?:\/\//i.test(a.url) && !/chatgpt\.com|openai\.com/i.test(a.url))
+      : []
     const rows: { y: number; parts: { x: number; s: string; w: number }[] }[] = []
     for (const it of tc.items as any[]) {
       if (!it || typeof it.str !== 'string' || !it.str) continue
@@ -138,7 +142,15 @@ export async function pdfToLines(buf: ArrayBuffer): Promise<PdfText> {
         end = q.x + q.w
       }
       if (prevY !== null && prevY - r.y > 20) out.push('')
-      out.push(line.replace(/\s+$/, ''))
+      let marks = ''
+      for (const a of annots) {
+        const [x1, y1, x2, y2] = a.rect as number[]
+        if (r.y < Math.min(y1, y2) - 2 || r.y > Math.max(y1, y2) + 2 || a._used) continue
+        a._used = true
+        const words = r.parts.filter((q) => q.x + q.w > Math.min(x1, x2) - 1 && q.x < Math.max(x1, x2) + 1).map((q) => q.s).join('').replace(/[\s·|\]]+/g, ' ').trim()
+        marks += ` [[link:${a.url.replace(/[\s\]|]/g, encodeURIComponent)}|${words.slice(0, 80)}]]`
+      }
+      out.push(line.replace(/\s+$/, '') + marks)
       prevY = r.y
     }
     out.push('')

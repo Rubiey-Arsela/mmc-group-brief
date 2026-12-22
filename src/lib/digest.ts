@@ -13,6 +13,7 @@ const iso = (d: string, m: string, y: string) => {
 const DAY_RE = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (\d{1,2}) ([A-Za-z]+) (\d{4})\s*$/
 const FIELD_RE = /^(Pillars|What happened|S1 impact|S1 angle|Impact|Why it matters|Source)\s*[·:]\s*(.*)$/i
 const DATE_TAIL = /(\d{1,2}) ([A-Za-z]+) (\d{4})/
+const DATE_ANY = /,?\s*(effective\s+)?\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b( \d{4})?(, US time)?/gi
 
 export interface DigestParse {
   days: { date: string; digest: DailyDigest }[]
@@ -66,6 +67,16 @@ export function parseDigest(raw: string, tax: Taxonomy): DigestParse {
       it[f] = it[f].replace(/\bS1(?:'s)?\s+(treasury|finance|team|management|group|teams)\b/gi, (_m, w) => `group ${w.toLowerCase()}`).replace(/\bS1(?:'s)?\b/g, 'the Group')
       if (it[f] !== before) flags.push({ level: 'info', where: `${day.date} #${it.n}`, message: `A reference to the digest's compiler ("S1") in ${f === 'what' ? 'What happened' : f === 'impact' ? 'Impact' : 'the headline'} was changed to refer to the Group.` })
     }
+    // Link labels: the source's name when the link sits on it, else the website's name.
+    if (it.links?.length) {
+      const src = it.source.toLowerCase()
+      it.links = it.links.map((l) => {
+        const name = l.label.replace(DATE_ANY, '').replace(/[\s,;:·]+$/, '').replace(/^[\s,;:·]+/, '').trim()
+        let host = ''
+        try { host = new URL(l.url).hostname.replace(/^(www|web)\d*\./, '') } catch { /* keep empty */ }
+        return { url: l.url, label: name && name.length <= 60 && src.includes(name.toLowerCase().slice(0, 14)) ? name : host }
+      })
+    }
     if (!it.source) flags.push({ level: 'warn', where: `${day.date} #${it.n}`, message: `No source stated: "${it.headline.slice(0, 70)}"` })
     if (!it.what) flags.push({ level: 'warn', where: `${day.date} #${it.n}`, message: 'No "What happened" text.' })
     it.company_ids = detectCompanies(tax, `${it.headline} ${it.what} ${it.impact}`).filter((id) => tax.byId[id]?.group_id !== 'external')
@@ -77,7 +88,15 @@ export function parseDigest(raw: string, tax: Taxonomy): DigestParse {
   const closeWatch = () => { if (day && watchCur.trim()) day.digest.watch.push(watchCur.replace(/\s+/g, ' ').trim()); watchCur = '' }
   const closeDay = () => { closeItem(); closeWatch(); if (day) days.push(day) }
 
-  for (const line of lines) {
+  for (const raw of lines) {
+    // Links noted by the PDF reader, or plain web addresses on a Source line, belong to the current item.
+    const found: { url: string; label: string }[] = []
+    let line = raw.replace(/\s*\[\[link:([^|\]]+)\|([^\]]*)\]\]/g, (_m, u, l) => { found.push({ url: u, label: l.trim() }); return '' })
+    if (/^\s*Source\s*[·:]/i.test(line) || (item && item._field === 'source')) line = line.replace(/\s*\(?(https?:\/\/[^\s)]+)\)?/g, (_m, u) => { found.push({ url: u.replace(/[.,;]+$/, ''), label: '' }); return '' })
+    if (item && found.length) {
+      item.links = item.links || []
+      for (const f of found) if (/^https?:\/\//i.test(f.url) && !item.links.some((x) => x.url === f.url)) item.links.push({ url: f.url.slice(0, 600), label: f.label.slice(0, 80) })
+    }
     const t = line.trim()
     const dm = DAY_RE.exec(t)
     if (dm) {
@@ -186,12 +205,20 @@ export function byArticleDate(parsed: DigestParse): DigestParse {
 // Adds a newly imported digest to the one an edition already has. Existing items keep their
 // ids (reader notes and the Bahasa Melayu version are attached to them); only headlines not
 // already present are added, numbered after the existing ones. Nothing is removed.
-export function mergeDigest(existing: DailyDigest | undefined, incoming: DailyDigest, date: string): { digest: DailyDigest; added: number; already: number } {
-  if (!existing?.items?.length) return { digest: incoming, added: incoming.items.length, already: 0 }
+export function mergeDigest(existing: DailyDigest | undefined, incoming: DailyDigest, date: string, opts: { linksOnly?: boolean } = {}): { digest: DailyDigest; added: number; already: number; linked: number } {
+  if (!existing?.items?.length) return opts.linksOnly ? { digest: existing as DailyDigest, added: 0, already: 0, linked: 0 } : { digest: incoming, added: incoming.items.length, already: 0, linked: 0 }
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   const have = new Set(existing.items.map((it) => norm(it.headline)))
+  // An item already in the edition gains the article links it was missing; nothing else about it changes.
+  const inByHead = new Map(incoming.items.map((it) => [norm(it.headline), it]))
+  let linked = 0
+  const kept = existing.items.map((it) => {
+    const src = inByHead.get(norm(it.headline))
+    if (!it.links?.length && src?.links?.length) { linked++; return { ...it, links: src.links } }
+    return it
+  })
   let n = Math.max(0, ...existing.items.map((it) => it.n || 0))
-  const fresh = incoming.items.filter((it) => !have.has(norm(it.headline))).map((it) => ({ ...it, n: ++n, id: `wn-${date}-${n}` }))
-  const watch = [...existing.watch || [], ...(incoming.watch || []).filter((w) => !(existing.watch || []).includes(w))]
-  return { digest: { ...existing, intro: existing.intro || incoming.intro, items: [...existing.items, ...fresh], watch }, added: fresh.length, already: incoming.items.length - fresh.length }
+  const fresh = opts.linksOnly ? [] : incoming.items.filter((it) => !have.has(norm(it.headline))).map((it) => ({ ...it, n: ++n, id: `wn-${date}-${n}` }))
+  const watch = opts.linksOnly ? existing.watch || [] : [...existing.watch || [], ...(incoming.watch || []).filter((w) => !(existing.watch || []).includes(w))]
+  return { digest: { ...existing, intro: existing.intro || incoming.intro, items: [...kept, ...fresh], watch }, added: fresh.length, already: opts.linksOnly ? 0 : incoming.items.length - fresh.length, linked }
 }

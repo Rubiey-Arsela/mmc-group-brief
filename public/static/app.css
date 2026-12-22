@@ -498,3 +498,21 @@ html[lang="ms"] .chg-fold[open] .chg-tog::after { content: 'Sembunyi'; }
 .chg-fold[open] .chg-tog::before { transform: rotate(90deg); }
 .chg-fold > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
 @media print { .chg-tog { display: none; } }
+
+/* Highlight editor */
+.hl-editor { flex-direction: column; align-items: stretch; gap: .45rem; width: 330px; max-width: calc(100vw - 16px); padding: .7rem .8rem; }
+.hle-h { display: flex; align-items: center; justify-content: space-between; font-size: .85rem; }
+.hle-x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: .9rem; padding: .1rem .3rem; }
+.hle-q { font-size: .82rem; line-height: 1.4; }
+.hle-sw { display: flex; gap: .4rem; }
+.hle-sw .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.hl-editor textarea { font-size: .85rem; resize: vertical; }
+.hle-a { display: flex; gap: .4rem; justify-content: space-between; }
+.hle-del { color: var(--danger, #b42318); }
+mark.rn-has-note { text-decoration: underline dotted; text-underline-offset: 3px; }
+.note-list .nl-a { display: flex; gap: .4rem; margin-top: .35rem; }
+
+/* Source straight after a story */
+.src-line { margin-top: .55rem; font-size: .82rem; color: var(--muted); }
+.src-line .lbl { margin-right: .3rem; }
+.src-line a { font-weight: 600; }
