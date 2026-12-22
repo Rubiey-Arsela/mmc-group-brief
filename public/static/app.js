@@ -1853,15 +1853,28 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-lang-en]
 
 // ------------------------------------------------------------- Read to me
 let listen = null
-function pickVoice(lang) {
+// Device voices: keep to the chosen voice (female or male) and prefer the most natural ones
+// (Apple "Premium/Enhanced", Microsoft "Natural", Google voices); the robotic ones come last.
+const F_NAMES = /samantha|serena|kate|martha|stephanie|karen|moira|tessa|fiona|victoria|allison|ava|susan|zoe|catherine|sonia|libby|hazel|maisie|mia|aria|jenny|emma|natasha|clara|sara|yasmin|amira|damayanti|gadis|female|woman|salli|joanna|amy|emily|olivia|ellie|bella/i
+const M_NAMES = /daniel|arthur|oliver|alex\b|fred|aaron|gordon|\blee\b|rishi|thomas|ryan|george|guy|davis|tony|brian|christopher|eric|osman|ardi|\bmale\b|man\b|matthew|joey|justin|liam|william|james/i
+function pickVoice(lang, gender = 'f') {
+  if (!('speechSynthesis' in window)) return null
   const vs = speechSynthesis.getVoices()
-  const want = lang === 'ms' ? ['ms', 'id'] : ['en-gb', 'en-au', 'en-us', 'en']
-  const good = (v) => /natural|neural|premium|enhanced|google|siri/i.test(v.name)
-  for (const w of want) {
-    const cand = vs.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(w))
-    if (cand.length) return cand.find(good) || cand.find((v) => v.localService) || cand[0]
+  const want = lang === 'ms' ? ['ms', 'id'] : ['en-gb', 'en-au', 'en-ie', 'en-nz', 'en-us', 'en']
+  let best = null, top = -1e9
+  for (const v of vs) {
+    const l = v.lang.toLowerCase().replace('_', '-'), wi = want.findIndex((w) => l.startsWith(w))
+    if (wi < 0) continue
+    const isF = F_NAMES.test(v.name) && !/\bmale\b/i.test(v.name), isM = M_NAMES.test(v.name) && !isF
+    let sc = 40 - wi * 4
+    if (/natural|neural|premium|enhanced|online/i.test(v.name)) sc += 60
+    else if (/google|siri/i.test(v.name)) sc += 35
+    if (/compact|espeak|robot|novelty|whisper|bad news|bells|boing|bubbles|cellos|zarvox|trinoids|albert|jester|organ|superstar|wobble|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i.test(v.name)) sc -= 200
+    if (gender === 'f') sc += isF ? 120 : isM ? -120 : 0
+    else sc += isM ? 120 : isF ? -120 : 0
+    if (sc > top) { top = sc; best = v }
   }
-  return null
+  return best
 }
 function voicesReady() {
   return new Promise((res) => {
@@ -1876,11 +1889,15 @@ async function startListen(m) {
   const lang = S.lang === 'ms' ? 'ms' : 'en'
   const ms = lang === 'ms'
   let r
-  try { r = await api(`/api/edition/${encodeURIComponent(m.id)}/listen?lang=${lang}`) } catch (e) { return toast(e.message) }
+  let saved = 'f'
+  try { saved = JSON.parse(localStorage.getItem('mmcb-listen') || '{}').voice === 'm' ? 'm' : 'f' } catch {}
+  try { r = await api(`/api/edition/${encodeURIComponent(m.id)}/listen?lang=${lang}&voice=${saved}`) } catch (e) { return toast(e.message) }
+  let pref = { voice: 'f', rate: 1 }
+  try { pref = { ...pref, ...JSON.parse(localStorage.getItem('mmcb-listen') || '{}') } } catch {}
   let device = ms || !r.server_voice
+  await voicesReady()
   if (device) {
-    await voicesReady()
-    if (!('speechSynthesis' in window) || !pickVoice(lang)) {
+    if (!('speechSynthesis' in window) || !pickVoice(lang, pref.voice)) {
       return toast(ms ? 'Peranti ini tiada suara Bahasa Melayu. Tukar ke EN untuk mendengar dalam Bahasa Inggeris, atau pasang suara Bahasa Melayu dalam tetapan peranti.' : 'This device has no voice for reading aloud.', 7000)
     }
   }
@@ -1890,19 +1907,20 @@ async function startListen(m) {
       <button type="button" class="lb-btn lb-play" data-l="play" aria-label="${ms ? 'Jeda' : 'Pause'}">⏸</button>
       <button type="button" class="lb-btn" data-l="next" aria-label="${ms ? 'Seterusnya' : 'Next'}">⏭</button></div>
     <div class="lb-text"><b>${ms ? 'Ringkasan Harian' : 'Daily Brief'} · ${esc(fmtDate(m.edition_date, { dow: true }))}</b><span class="lb-cap" aria-live="polite"></span><div class="lb-prog"><span></span></div></div>
-    <label class="sr-only" for="lbRate">${ms ? 'Kelajuan' : 'Speed'}</label><select id="lbRate" class="lb-sel">${[0.9, 1, 1.15, 1.3, 1.5].map((x) => `<option value="${x}" ${x === 1 ? 'selected' : ''}>${x}×</option>`).join('')}</select>
-    ${device ? '' : `<label class="sr-only" for="lbVoice">Voice</label><select id="lbVoice" class="lb-sel"><option value="f">Voice: female</option><option value="m">Voice: male</option></select>`}
+    <label class="lb-opt"><span>${ms ? 'Suara' : 'Voice'}</span><select id="lbVoice" class="lb-sel"><option value="f" ${pref.voice === 'f' ? 'selected' : ''}>${ms ? 'Wanita' : 'Female'}</option><option value="m" ${pref.voice === 'm' ? 'selected' : ''}>${ms ? 'Lelaki' : 'Male'}</option></select></label>
+    <label class="lb-opt"><span>${ms ? 'Kelajuan' : 'Speed'}</span><select id="lbRate" class="lb-sel">${[[0.75, ms ? 'Perlahan' : 'Slow'], [0.9, ms ? 'Santai' : 'Relaxed'], [1, ms ? 'Biasa' : 'Normal'], [1.15, ''], [1.3, ''], [1.5, ms ? 'Pantas' : 'Fast']].map(([x, l]) => `<option value="${x}" ${x === pref.rate ? 'selected' : ''}>${x}×${l ? ' · ' + l : ''}</option>`).join('')}</select></label>
     <button type="button" class="lb-btn lb-x" data-l="close" aria-label="${ms ? 'Tutup' : 'Close'}">✕</button>`
   document.body.appendChild(bar)
-  listen = { m, lang, segs: r.segments, i: 0, device, audio: device ? null : new Audio(), rate: 1, voice: 'f', paused: false, bar, gen: 0 }
+  listen = { m, lang, segs: r.segments, i: 0, device, audio: device ? null : new Audio(), rate: pref.rate, voice: pref.voice, paused: false, bar, gen: 0 }
+  const savePref = () => { try { localStorage.setItem('mmcb-listen', JSON.stringify({ voice: listen.voice, rate: listen.rate })) } catch {} }
   $$('[data-l]', bar).forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.l
     if (k === 'close') return stopListen()
     if (k === 'play') return togglePause()
     playSeg(listen.i + (k === 'next' ? 1 : -1))
   }))
-  $('#lbRate', bar).addEventListener('change', (e) => { listen.rate = +e.target.value; if (listen.audio) listen.audio.playbackRate = listen.rate; else playSeg(listen.i) })
-  $('#lbVoice', bar)?.addEventListener('change', (e) => { listen.voice = e.target.value; playSeg(listen.i) })
+  $('#lbRate', bar).addEventListener('change', (e) => { listen.rate = +e.target.value; savePref(); if (listen.audio && !listen.device) listen.audio.playbackRate = listen.rate; else playSeg(listen.i) })
+  $('#lbVoice', bar).addEventListener('change', (e) => { listen.voice = e.target.value; savePref(); playSeg(listen.i) })
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: `${ms ? 'Ringkasan Harian' : 'Daily Brief'} · ${fmtDate(m.edition_date, { dow: true })}`, artist: 'MMC Group Brief', artwork: [{ src: '/static/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }] })
     navigator.mediaSession.setActionHandler('pause', () => togglePause(true))
@@ -1934,7 +1952,10 @@ function playSeg(i) {
     L.audio.onended = () => { if (listen === L && gen === L.gen) playSeg(i + 1) }
     L.audio.onerror = () => {
       if (listen !== L || gen !== L.gen) return
-      if (pickVoice('en')) { toast('The natural voice is busy; using this device’s voice instead.'); L.device = true; playSeg(i) } else { toast('The voice is not available right now.'); stopListen() }
+      // The studio voice can be unavailable (e.g. its daily allowance is used up): carry on with
+      // this device's own voice, keeping the chosen female or male voice.
+      if (pickVoice('en', L.voice)) { if (!L.toldDevice) toast('The studio voice is resting for today, so your device’s own voice is reading. Choose Female or Male below.', 6000); L.toldDevice = true; L.device = true; if (L.audio) { L.audio.pause(); L.audio.src = '' } playSeg(i) }
+      else { toast('No voice is available on this device right now. Please try again later.', 6000); stopListen() }
     }
     L.audio.src = segUrl(i); L.audio.playbackRate = L.rate
     L.audio.play().catch(() => {})
@@ -1943,10 +1964,11 @@ function playSeg(i) {
   // Device voice: speak sentence by sentence (long utterances stop early on some browsers).
   speechSynthesis.cancel()
   const parts = seg.text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [seg.text]
-  const v = pickVoice(L.lang)
+  const v = pickVoice(L.lang, L.voice)
   parts.forEach((txt, k) => {
     const u = new SpeechSynthesisUtterance(txt.trim())
-    u.voice = v; u.lang = v?.lang || (L.lang === 'ms' ? 'ms-MY' : 'en-GB'); u.rate = L.rate; u.pitch = 1
+    // Device voices sound more natural a touch slower than their default pace.
+    u.voice = v; u.lang = v?.lang || (L.lang === 'ms' ? 'ms-MY' : 'en-GB'); u.rate = Math.max(0.5, L.rate * 0.95); u.pitch = 1
     if (k === parts.length - 1) u.onend = () => { if (listen === L && gen === L.gen && !L.paused) playSeg(i + 1) }
     speechSynthesis.speak(u)
   })

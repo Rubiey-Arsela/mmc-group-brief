@@ -533,3 +533,7 @@ a.chip { text-decoration: none; }
 .chip-blue { background: #e6f0fb; color: #1d4f91; }
 .tbl-filter { margin: .3rem 0 .5rem; gap: .6rem; align-items: center; }
 .tbl-filter input { max-width: 22rem; padding: .35rem .6rem; }
+
+.lb-opt { display: flex; flex-direction: column; font-size: .66rem; opacity: .9; gap: .1rem; }
+.lb-opt span { text-transform: uppercase; letter-spacing: .04em; }
+@media (max-width: 640px) { .listen-bar { flex-wrap: wrap; bottom: 4rem; } .lb-text { flex-basis: calc(100% - 9rem); } .lb-opt { flex-direction: row; align-items: center; gap: .3rem; } }
