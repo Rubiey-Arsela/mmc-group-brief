@@ -77,7 +77,7 @@ function sectionOf(line: string): Section | null {
 }
 
 // Publisher and article date are taken from the link only where the link states them.
-const HOSTS: Record<string, string> = {
+export const HOSTS: Record<string, string> = {
   'thestar.com.my': 'The Star', 'thesun.my': 'The Sun', 'nst.com.my': 'New Straits Times', 'theedgemalaysia.com': 'The Edge Malaysia',
   'bernama.com': 'Bernama', 'malaymail.com': 'Malay Mail', 'freemalaysiatoday.com': 'Free Malaysia Today', 'bharian.com.my': 'Berita Harian',
   'hmetro.com.my': 'Harian Metro', 'utusan.com.my': 'Utusan Malaysia', 'sinarharian.com.my': 'Sinar Harian', 'themalaysianreserve.com': 'The Malaysian Reserve',

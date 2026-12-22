@@ -562,7 +562,16 @@ async function importDaily(c: Context<AppEnv>, text: string, b: { edition_date?:
     // editors stay with the edition.
     const prevData = safeJson<DailyData>(existing.data, emptyDaily())
     if (prevData.digest && !result.data.digest) result.data.digest = prevData.digest
-    // Records added from an Isentia alert stay unless the GSC report lists the same story.
+    // Records added from an Isentia alert stay unless the GSC report lists the same story; GSC
+    // records and highlights without a link take the alert's link for the same story.
+    const prevIs = [...(prevData.mmc_table || []), ...(prevData.others_table || [])].filter((r) => r.src === 'isentia')
+    const isByKey = new Map(prevIs.map((r) => [rowKey(r), r]))
+    for (const r of [...result.data.mmc_table, ...result.data.others_table]) if (!r.url && isByKey.get(rowKey(r))?.url) r.url = isByKey.get(rowKey(r))!.url
+    for (const h of result.data.highlights) {
+      if (h.url) continue
+      const m = prevIs.find((r) => r.url && jaccard(tokens(r.headline), tokens(h.headline)) >= 0.6)
+      if (m) h.url = m.url
+    }
     for (const t of ['mmc_table', 'others_table'] as const) {
       const have = new Set([...result.data.mmc_table, ...result.data.others_table].map(rowKey))
       const keep = (prevData[t] || []).filter((r) => r.src === 'isentia' && !have.has(rowKey(r)))
@@ -731,11 +740,13 @@ admin.post('/daily/isentia', async (c) => {
     plan.push(entry)
     data.mmc_table.push(...rows.mmc)
     data.others_table.push(...rows.others)
-    // A GSC story that came without a link takes the link of the same story in the alert.
+    // GSC records and stories that came without a link take the link of the same story in the alert.
+    const alertByKey = new Map(list.filter((r) => r.url).map((r) => [rowKey(r), r.url]))
+    for (const r of [...data.mmc_table, ...data.others_table]) if (!r.url && alertByKey.get(rowKey(r))) r.url = alertByKey.get(rowKey(r))!
     let linked = 0
     for (const h of data.highlights || []) {
       if (h.url) continue
-      const m = [...rows.mmc, ...rows.others].find((r) => r.url && jaccard(tokens(r.headline), tokens(h.headline)) >= 0.6)
+      const m = list.find((r) => r.url && jaccard(tokens(r.headline), tokens(h.headline)) >= 0.6)
       if (m) { h.url = m.url; linked++ }
     }
     if (linked) entry.action += `; links ${linked} highlight(s) to the article`

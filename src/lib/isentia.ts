@@ -8,7 +8,7 @@
 import type { MediaRow } from './types'
 import type { Taxonomy } from './editions'
 import { detectCompanies } from './editions'
-import { decodeMime, langOf } from './importer'
+import { HOSTS, decodeMime, langOf } from './importer'
 
 export type IsentiaSection = 'corporate' | 'subsidiary' | 'albukhary' | 'stakeholders' | 'other'
 export interface IsentiaRecord {
@@ -144,7 +144,7 @@ export function toMediaRows(recs: IsentiaRecord[], tax: Taxonomy, prefix: string
   const mmc: MediaRow[] = [], others: MediaRow[] = []
   let n = 0
   for (const r of recs) {
-    const row: MediaRow = { id: `${prefix}${++n}`, date: r.date, headline: r.headline, lang: langOf(r.headline), company_id: r.company_id, company_label: r.company_label, media: r.media, url: r.url, src: 'isentia' }
+    const row: MediaRow = { id: `${prefix}${++n}`, date: r.date, headline: r.headline, lang: langOf(r.headline), company_id: r.company_id, company_label: r.company_label, media: outletName(r.media), url: r.url, src: 'isentia' }
     const grp = r.company_id ? tax.byId[r.company_id]?.group_id : ''
     if (grp === 'albukhary' || (!grp && r.section === 'albukhary')) others.push(row)
     else mmc.push(row)
@@ -158,4 +158,18 @@ export function unmappedIn(recs: IsentiaRecord[]): Record<string, number> {
   return out
 }
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim()
-export const rowKey = (r: { headline: string; media: string }) => norm(r.headline) + '|' + norm(r.media)
+// The same outlet is spelt differently by GSC ("The Star", "www.thestar.com.my") and Isentia
+// ("The Star Malaysia (www.thestar.com.my)"): compare by website where one is known.
+const BY_NAME = new Map(Object.entries(HOSTS).map(([h, n]) => [norm(n), h]))
+export function outletKey(media: string): string {
+  const dom = media.match(/(?:https?:\/\/)?(?:www\d*\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i)
+  if (dom && /\.[a-z]{2,}$/i.test(dom[1])) return dom[1].toLowerCase()
+  const n = norm(media)
+  return BY_NAME.get(n) || BY_NAME.get(n.replace(/\s+malaysia$/, '')) || n
+}
+// Isentia's "Name (www.site)" shown as the usual publisher name, or the name without the address.
+export function outletName(media: string): string {
+  const k = outletKey(media)
+  return HOSTS[k] || media.replace(/\s*\((?:https?:\/\/)?[^()]*\.[a-z]{2,}[^()]*\)\s*$/i, '').trim() || media
+}
+export const rowKey = (r: { headline: string; media: string }) => norm(r.headline) + '|' + outletKey(r.media)
